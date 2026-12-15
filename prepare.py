@@ -24,7 +24,7 @@ def census(filename, ids):
     return result
 
 
-def portland(points):
+def road_matrix(points):
     import osmium
     roads = set("motorway trunk primary secondary tertiary residential unclassified living_street service".split())
     nodes = {}
@@ -37,7 +37,7 @@ def portland(points):
             coords.append((point.lon, point.lat))
         return nodes[point.ref]
 
-    for way in osmium.FileProcessor(str(source / "Portland.osm.pbf")).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)):
+    for way in osmium.FileProcessor(str(source / (region.title() + ".osm.pbf" if region != "dc" else "WashingtonDC.osm.pbf"))).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)):
         tags = way.tags
         road = tags.get("highway", "").removesuffix("_link")
         if road not in roads or tags.get("motor_vehicle", tags.get("access")) in ("no", "private"):
@@ -60,7 +60,7 @@ def portland(points):
     graph = coo_matrix((list(edges.values()), tuple(zip(*edges))), shape=(len(coords),)*2).tocsr()
     _, labels = connected_components(graph, connection="strong")
     core = np.where(labels == np.bincount(labels).argmax())[0]
-    scale = [78, 111]
+    scale = [78 if region == "portland" else 86, 111]
     gaps, indexes = cKDTree(np.array(coords)[core]*scale).query(np.array(points)*scale)
     snapped = core[indexes]
     valid = gaps <= 3
@@ -87,6 +87,10 @@ if region == "bay":
     ids = [row["GEOID"] for row in rows]
     matrix, eligible = bay(folder)
     files = ["atlas-ca.zip"]
+elif region in ("denver", "dc"):
+    state, county = ("08", "08031") if region == "denver" else ("11", "11001")
+    files = [f"atlas-us/{state}.zip"]
+    counties = {county}
 else:
     files = ["cb_2023_41_tract_500k.zip","cb_2023_53_tract_500k.zip"]
     counties = {"41051","41067","41005","53011"}
@@ -98,7 +102,7 @@ for file in files:
             shapes[key] = (item.record.NAMELSADCO.replace(" County",""), shape(item.shape.__geo_interface__))
 if region != "bay":
     ids = sorted(shapes)
-    matrix, eligible = portland([list(shapes[key][1].representative_point().coords)[0] for key in ids])
+    matrix, eligible = road_matrix([list(shapes[key][1].representative_point().coords)[0] for key in ids])
 age = census("atlas-age.dat", set(ids))
 homes = census("acsdt5y2023-b11001.dat", set(ids))
 tracts = []

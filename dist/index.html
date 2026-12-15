@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Access Atlas · Facility planner</title>
     <link rel="stylesheet" href="style.css" />
+    <script defer src="regions.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -19,11 +20,24 @@
         <form id="settings">
           <h2>Study area</h2>
           <label
-            >Metro area<select id="region">
+            >Study region<select id="region">
               <option value="bay">San Francisco Bay Area</option>
               <option value="portland">Portland – Vancouver</option>
+              <option value="dc">Washington, DC</option>
+              <option value="denver">Denver County</option>
+              <option value="custom" id="custom" hidden>Custom area</option>
             </select></label
           >
+          <button type="button" id="browse">
+            Search U.S. cities &amp; counties
+          </button>
+          <label
+            >Distance method<select id="method">
+              <option value="road">Road network</option>
+              <option value="direct">Straight-line</option>
+            </select></label
+          >
+          <p id="availability"></p>
           <details>
             <summary id="summary">Counties</summary>
             <div id="counties"></div>
@@ -158,14 +172,50 @@
           </table>
         </div>
         <p id="sites"></p>
+        <div id="contrast" hidden>
+          <h2>Road vs. straight-line</h2>
+          <p id="difference"></p>
+          <button id="switch">View alternate layout</button>
+        </div>
       </section>
     </main>
+    <dialog id="picker">
+      <button id="dismiss">Close</button>
+      <h2>Choose a study area</h2>
+      <p>
+        Find a city to select its reference county. Add neighboring counties for
+        a larger study. Analysis covers whole counties.
+      </p>
+      <div class="pair">
+        <input
+          id="query"
+          type="search"
+          placeholder="City, county or FIPS code"
+          aria-label="City or county"
+          autofocus
+        /><select id="state" aria-label="State">
+          <option value="">All states</option>
+        </select>
+      </div>
+      <div id="matches">Loading counties…</div>
+      <button id="clear">Clear selection</button>
+      <div id="picked"></div>
+      <p id="estimate" role="status"></p>
+      <button disabled id="prepare">Prepare region ↗</button>
+      <p>
+        Access Atlas loads and caches data automatically when browser storage is
+        available. Road coverage includes the Bay Area, Portland–Vancouver,
+        Denver County and Washington, DC.
+      </p>
+    </dialog>
     <dialog id="info">
       <button id="close">Close</button>
       <h2>How to read the results</h2>
       <p>
-        Each tract represents its residents at one road node. Sites are
-        illustrative tract locations. For an existing network, lock
+        Each tract represents its residents at a single point. Straight-line
+        mode uses great-circle distances between tract interior points.
+        Road-enabled areas use the same candidate pool for both methods. Sites
+        are illustrative tract locations. For an existing network, lock
         representative sites and compare that baseline with additional sites.
         Hospital examples measure geographic access only.
       </p>
@@ -176,10 +226,10 @@
         are approximate.
       </p>
       <p>
-        Distances follow directed roads. Minutes assume one constant driving
-        speed. The mean covers reachable demand. Coverage and the 90th
-        percentile include unreachable demand. The solver penalizes an
-        unreachable trip at twice the largest finite trip plus one unit.
+        Road distances follow directed roads. Minutes use the selected distance
+        divided by a constant speed. The mean covers reachable demand. Coverage
+        and the 90th percentile include unreachable demand. The solver penalizes
+        an unreachable trip at twice the largest finite trip plus one unit.
       </p>
       <p>
         The Bay Area study weights residents aged 20–39 by 0.75 plus half their
@@ -192,8 +242,9 @@
         boundaries and
         <a href="https://www.openstreetmap.org/copyright"
           >OpenStreetMap (ODbL)</a
-        >. Portland covers four counties in Oregon and Washington. Peripheral
-        tracts outside the road extract may be unreachable.
+        >. The 2023 Census Gazetteer provides place reference points. Portland
+        covers four counties in Oregon and Washington. Peripheral tracts outside
+        the road extract may be unreachable.
       </p>
     </dialog>
   </body>

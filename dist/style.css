@@ -405,3 +405,94 @@ dialog::backdrop {
     height: 420px;
   }
 }
+#browse,
+#prepare {
+  width: 100%;
+  font-weight: 600;
+  color: var(--green);
+  background: #edf6f1;
+  border-color: #c4ded4;
+}
+#picker {
+  width: 540px;
+  max-width: 95vw;
+  color: #193938;
+}
+#picker h2 {
+  margin-top: 4px;
+}
+#picker p {
+  font-size: 13px;
+}
+#dismiss,
+#clear {
+  float: right;
+  font-size: 12px;
+  padding: 6px 9px;
+}
+#picker #state {
+  flex: 0 0 110px;
+}
+#picker #query {
+  flex: 1;
+  min-width: 0;
+}
+#matches,
+#picked {
+  overflow: auto;
+  max-height: 120px;
+}
+#matches {
+  height: 220px;
+  max-height: 30vh;
+  margin: 8px 0 15px;
+  border-block: 1px solid var(--line);
+}
+#matches button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  font-weight: 450;
+}
+#matches button:before {
+  content: "+ ";
+  color: var(--green);
+}
+#matches button[aria-pressed="true"] {
+  background: #dbf2e6;
+}
+#matches button[aria-pressed="true"]:before {
+  content: "✓ ";
+}
+#picked button {
+  font-size: 12px;
+  padding: 5px;
+  margin: 2px;
+}
+#estimate {
+  clear: both;
+  padding-top: 9px;
+  font-weight: 600;
+}
+#prepare {
+  background: var(--green);
+  color: white;
+}
+#contrast {
+  border-top: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+#contrast p {
+  font-size: 14px;
+}
+#availability {
+  margin: 4px 0;
+}
+@media (max-width: 760px) {
+  #browse,
+  #availability {
+    grid-column: 1/-1;
+  }
+}

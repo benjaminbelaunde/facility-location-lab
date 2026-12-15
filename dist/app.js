@@ -42,6 +42,8 @@ const cities = {
     ["Oregon City", -122.6, 45.36],
   ],
 };
+let alternate,
+  preferredCount = 3;
 let tracts,
   counties,
   worker,
@@ -72,7 +74,7 @@ function preset() {
   $("layer").value = hospital ? "gaps" : "areas";
   $("population").value = hospital
     ? "older"
-    : region === "bay"
+    : activePack === "bay"
       ? "study"
       : "homes";
   $("objective").value = hospital ? "coverage" : "median";
@@ -103,6 +105,7 @@ function lockList() {
 }
 function dirty() {
   $("save").disabled = true;
+  $("contrast").hidden = true;
   $("status").textContent =
     "Settings changed. Compare to update the map and results.";
   $("summary").textContent =
@@ -132,6 +135,7 @@ $("locks").onclick = (e) => {
   if (e.target.dataset.remove) toggle(+e.target.dataset.remove);
 };
 $("settings").onchange = (e) => {
+  if (e.target.id === "count") preferredCount = +$("count").value || 3;
   if (e.target.id === "region") return load();
   if (e.target.id === "preset") preset();
   $("mix").hidden = $("population").value !== "mix";
@@ -147,7 +151,9 @@ function compare(data) {
   const key = $("population").value;
   config = {
     region,
-    version: "2026.12",
+    version: "2026.12.2",
+    countyIds: region === "custom" ? currentIds : packages[region].ids,
+    method: $("method").value,
     area: countiesFor("a"),
     sites: countiesFor("s"),
     locks: locks.slice(),
@@ -166,6 +172,7 @@ function compare(data) {
     measure: key,
   };
   ready = false;
+  $("contrast").hidden = true;
   $("settings").inert = true;
   $("tip").hidden = true;
   $("run").disabled = $("save").disabled = true;
@@ -177,7 +184,10 @@ function compare(data) {
     $("legend").innerHTML =
       "";
   layouts = null;
-  worker.postMessage({ ...data, config }, data ? [data.roads.buffer] : []);
+  worker.postMessage(
+    { ...data, config },
+    data?.roads ? [data.roads.buffer] : [],
+  );
 }
 $("settings").onsubmit = (e) => {
   e.preventDefault();
@@ -189,9 +199,9 @@ function finish(error) {
   $("run").disabled = false;
   $("status").textContent =
     error ||
-    (region === "bay"
-      ? "Approximate layouts · 2023 Census tracts"
-      : "Road data gaps affect 71 of 533 tracts. Selected gaps count as unreachable.");
+    (config.method === "direct"
+      ? "Great-circle estimates · 2023 Census tracts"
+      : "Directed road distances · 2023 Census tracts");
 }
 async function load() {
   const id = ++generation;
@@ -200,8 +210,14 @@ async function load() {
   worker?.terminate();
   locks = [];
   layouts = null;
-  $("population").options[0].disabled = region !== "bay";
-  preset();
+  download?.abort();
+  download = new AbortController();
+  $("contrast").hidden = true;
+  $("availability").textContent = "";
+  $("tip").hidden = true;
+  $("title").textContent = "Preparing region…";
+  $("summary").textContent = "Counties";
+  lockList();
   $("run").disabled = $("save").disabled = true;
   $("status").textContent = "Loading regional data…";
   for (const key of [
@@ -215,17 +231,31 @@ async function load() {
     $(key).innerHTML = "";
   $("location").textContent = $("region").selectedOptions[0].text.toUpperCase();
   try {
-    const [meta, binary] = await Promise.all([
-      fetch(region + ".json"),
-      fetch(region + ".bin"),
-    ]);
-    if (!meta.ok || !binary.ok) throw Error("Regional download failed.");
-    const rows = await meta.json(),
-      roads = new Float32Array(await binary.arrayBuffer());
+    const { rows, roads, pack } = await regionalData(region, download.signal);
     if (id !== generation) return;
-    if (roads.length !== rows.length ** 2)
-      throw Error("Incomplete road matrix.");
+    activePack = pack;
+    $("population").options[0].disabled = pack !== "bay";
+    $("method").options[0].disabled = !roads;
+    $("method").value = roads ? "road" : "direct";
+    $("method").disabled = !roads;
+    $("direction").disabled = !roads;
+    const missing = roads
+      ? rows.filter((t, i) => !Number.isFinite(roads[i * rows.length + i]))
+          .length
+      : 0;
+    $("availability").textContent = roads
+      ? "Both methods available." +
+        (missing ? " " + missing + " tracts lack a road match." : "")
+      : "Straight-line only. Road data is unavailable for this selection.";
+    if (region === "custom" || !bounds[region]) {
+      bounds[region] = fitRegion(rows);
+      cities[region] = [];
+    }
+    preset();
     tracts = rows;
+    const capacity = Math.min(10, rows.filter((t) => t.site).length);
+    $("count").max = capacity;
+    $("count").value = Math.min(capacity, preferredCount);
     counties = [...new Set(tracts.map((t) => t.county))].sort();
     $("counties").innerHTML =
       "<div>County <span>Demand</span><span>Sites</span></div>" +
@@ -249,9 +279,13 @@ async function load() {
     dirty();
     geometry();
     worker = new Worker("solver.js");
-    worker.onerror = () => finish("Worker failed. Reload to retry.");
+    worker.onerror = () => {
+      if (id === generation) finish("Worker failed. Reload to retry.");
+    };
     worker.onmessage = ({ data }) => {
+      if (id !== generation) return;
       finish(data.error);
+      alternate = data.alternate;
       if (data.error) return;
       layouts = data.layouts;
       $("save").disabled = false;
@@ -259,8 +293,11 @@ async function load() {
     };
     compare({ roads, tracts: tracts.map(({ paths, path, ...row }) => row) });
   } catch (error) {
-    if (id === generation)
-      $("status").textContent = error.message + " Reload to retry.";
+    if (id === generation) {
+      $("title").textContent = "Region unavailable";
+      $("status").textContent =
+        error.message + " Choose the region again to retry.";
+    }
   }
 }
 
@@ -269,6 +306,49 @@ function show(index) {
   const row = layouts[index],
     unit = config.metric,
     limit = config.threshold + " " + unit;
+  $("location").textContent =
+    $("region").selectedOptions[0].text.toUpperCase() +
+    " · " +
+    (config.method === "direct" ? "STRAIGHT-LINE" : "ROAD NETWORK");
+  if (alternate && !$("save").disabled) {
+    const road = config.method === "road" ? row : alternate[index];
+    const direct = config.method === "direct" ? row : alternate[index];
+    const changed = road.chosen.filter(
+      (j) => !direct.chosen.includes(j),
+    ).length;
+    $("contrast").hidden = false;
+    $("difference").textContent =
+      changed +
+      " of " +
+      row.chosen.length +
+      " sites change. Mean " +
+      (unit === "km" ? "distance" : "time") +
+      " is " +
+      number(road.mean) +
+      " " +
+      unit +
+      " by road and " +
+      number(direct.mean) +
+      " " +
+      unit +
+      " in a straight line. Coverage is " +
+      percent(road.coverage) +
+      " and " +
+      percent(direct.coverage) +
+      ", respectively.";
+    $("difference").textContent +=
+      " Using roads to evaluate both layouts, the straight-line sites cover " +
+      percent(direct.onRoads.coverage) +
+      " with a mean of " +
+      number(direct.onRoads.mean) +
+      " " +
+      unit +
+      ".";
+    $("switch").textContent =
+      config.method === "road"
+        ? "Show straight-line layout"
+        : "Show road layout";
+  }
   const raw = labels[config.measure];
   const covered = row.records.reduce(
     (sum, r) =>
@@ -341,6 +421,14 @@ function show(index) {
     .join("     /     ");
   draw();
 }
+$("switch").onclick = () => {
+  if (!alternate || $("save").disabled) return;
+  [layouts, alternate] = [alternate, layouts];
+  config.method = config.method === "road" ? "direct" : "road";
+  $("method").value = config.method;
+  finish();
+  show(selected);
+};
 $("results").onclick = (e) => {
   const tr = e.target.closest("tr");
   if (tr) show(+tr.dataset.index);
@@ -371,7 +459,8 @@ function geometry() {
   }
   const [, south, east] = bounds[region];
   const [w, h] = project(east, south);
-  initial = [-25, -25, w + 50, h + 50];
+  const padding = Math.max(w, h) * 0.035;
+  initial = [-padding, -padding, w + 2 * padding, h + 2 * padding];
   view = initial.slice();
 }
 function draw() {
@@ -546,7 +635,12 @@ $("layer").onchange = draw;
 $("help").onclick = () => $("info").showModal();
 $("close").onclick = () => $("info").close();
 $("save").onclick = () => {
-  const output = { config, tractIds: tracts.map((t) => t.id), layouts };
+  const output = {
+    config,
+    tractIds: tracts.map((t) => t.id),
+    layouts,
+    alternate,
+  };
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
     new Blob([JSON.stringify(output)], { type: "application/json" }),

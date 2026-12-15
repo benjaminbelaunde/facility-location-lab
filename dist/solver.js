@@ -1,4 +1,13 @@
 // The matrix is row-major, from origin tract to destination tract, in km.
+function greatCircle(a, b) {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((a.y - b.y) * rad) / 2) ** 2 +
+    Math.cos(a.y * rad) *
+      Math.cos(b.y * rad) *
+      Math.sin(((a.x - b.x) * rad) / 2) ** 2;
+  return 12742.0176 * Math.asin(Math.sqrt(Math.min(1, h)));
+}
 function solve(tracts, roads, config) {
   const {
     metric,
@@ -38,7 +47,9 @@ function solve(tracts, roads, config) {
     );
   const scale = metric === "min" ? 60 / speed : 1;
   const distance = (j, i) =>
-    roads[inbound ? i * size + j : j * size + i] * scale;
+    (config.method === "direct"
+      ? greatCircle(tracts[i], tracts[j])
+      : roads[inbound ? i * size + j : j * size + i]) * scale;
   const costs = new Map();
   let maximum = 0;
   for (const j of candidates) {
@@ -71,6 +82,22 @@ function solve(tracts, roads, config) {
     }
     return best;
   }
+  function roadMetrics() {
+    let covered = 0,
+      reached = 0,
+      sum = 0;
+    for (const i of demand) {
+      let d = Infinity;
+      for (const j of chosen)
+        d = Math.min(d, roads[inbound ? i * size + j : j * size + i] * scale);
+      if (d <= threshold) covered += mass[i];
+      if (isFinite(d)) {
+        reached += mass[i];
+        sum += mass[i] * d;
+      }
+    }
+    return { mean: sum / reached, coverage: covered / total };
+  }
   function summarize() {
     let covered = 0,
       reached = 0,
@@ -97,7 +124,10 @@ function solve(tracts, roads, config) {
       .slice()
       .sort((a, b) => a.d - b.d)
       .find((r) => (cumulative += mass[r.i]) >= total * 0.9).d;
+    const onRoads =
+      config.method === "direct" && roads ? roadMetrics() : undefined;
     layouts.push({
+      onRoads,
       chosen: chosen.slice(),
       records,
       mean: sum / reached,
@@ -130,7 +160,14 @@ else {
       matrix = message.roads;
     }
     try {
-      postMessage({ layouts: solve(data, matrix, message.config) });
+      const layouts = solve(data, matrix, message.config);
+      const alternate = matrix
+        ? solve(data, matrix, {
+            ...message.config,
+            method: message.config.method === "direct" ? "road" : "direct",
+          })
+        : null;
+      postMessage({ layouts, alternate });
     } catch (error) {
       postMessage({ error: error.message });
     }

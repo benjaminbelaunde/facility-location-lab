@@ -1,6 +1,6 @@
 # Access Atlas
 
-Where should facilities go, and how much does the next one improve access? Compare up to ten sites across the San Francisco Bay Area or Portland–Vancouver. The browser runs the solver in a Web Worker using packaged road distances. No API key or database service is required.
+Where should facilities go, and how much does the next one improve access? Compare up to ten sites across the United States. Select **Search U.S. cities & counties** and choose up to 4,000 tracts in whole counties. A place search selects the county nearest the Census Gazetteer reference point. Include additional counties for cities that cross boundaries. The browser runs the solver in a Web Worker using packaged road distances. No API key or database service is required.
 
 ## Run locally
 
@@ -18,6 +18,16 @@ Choose demand and candidate counties independently. Routes can cross unselected 
 P-median minimizes weighted travel, penalizing unreachable pairs at twice the maximum finite travel value plus one unit. Maximum coverage minimizes the weighted share outside the threshold. Each addition starts from the preceding layout and allows improving single-site swaps, except for locked sites. The algorithm can settle at a local optimum. Each row shows coverage change in percentage points. The mean excludes unreachable demand, while the 90th percentile includes it. A dash denotes an undefined or infinite result.
 
 JSON exports contain the settings, an ordered GEOID array, layouts and assignments. Site and demand indexes are zero-based positions in that array. A destination of -1 indicates no reachable site. Nonfinite values serialize as null. To rerun with Node, pass the saved config to the solver as in test.js with the same data version.
+
+## Nationwide and road analysis
+
+The planner fetches and locally caches the selected Census files using the browser Cache API. Straight-line distances use the haversine formula, calculated in a worker. Minutes apply one speed to the chosen distance. Straight-line minutes can substantially underestimate driving time.
+
+Selections within one road package automatically load its full directed matrix and subset the rows and columns. Crossing package boundaries switches to straight-line analysis. Both layouts use the same eligible sites within a package. Compare the straight-line choices on the road network to isolate the effect of site selection. The map represents each site by its tract. The Bay Area study used Census reference points snapped to roads, which may differ from the interior points used for straight-line distances.
+
+The national catalog includes 50 states and DC. To regenerate it, run `python3 national.py INPUT_DIRECTORY` with the ACS inputs below, the [2023 place Gazetteer](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_place_national.zip) as atlas-places.zip, and the 2023 cartographic county file cb_2023_us_county_500k.zip as atlas-counties.zip. Place each state tract zip in atlas-us/ named by its two-digit state FIPS code with the .zip extension. The script checks that all populated ACS tracts are represented. Increment the cache version in dist/regions.js when refreshing the inputs.
+
+Denver County and Washington, DC use December 2026 BBBike Denver and WashingtonDC extracts. Run prepare.py with the input directory and denver or dc, respectively, using Denver.osm.pbf or WashingtonDC.osm.pbf. One Denver tract exceeds the road snap limit.
 
 ## Regional data
 

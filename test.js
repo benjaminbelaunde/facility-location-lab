@@ -134,3 +134,42 @@ for (const objective of ["coverage", "median"]) {
   );
   assert(Math.abs(result.unreachable - 1 / 12) < 1e-10);
 }
+
+const pair = [
+  { x: 0, y: 0, county: "A", population: 1, site: true },
+  { x: 1, y: 0, county: "A", population: 1, site: true },
+];
+const example = {
+  area: ["A"],
+  sites: ["A"],
+  metric: "km",
+  threshold: 112,
+  objective: "median",
+  weights: { population: 1 },
+  locks: [0],
+  count: 1,
+  inbound: false,
+  method: "direct",
+};
+const direct = solve(pair, null, example)[0];
+assert(Math.abs(direct.p90 - 111.195) < 0.001);
+assert.equal(direct.coverage, 1);
+const compared = solve(pair, [0, 130, 140, 0], example)[0];
+assert.equal(compared.onRoads.coverage, 0.5);
+assert.equal(compared.onRoads.mean, 65);
+const catalog = require("./dist/us/catalog.json");
+assert.equal(new Set(Object.values(catalog).map((c) => c.state)).size, 51);
+for (const [id, entry] of Object.entries(catalog)) {
+  const bytes = fs.readFileSync("dist/us/" + id + ".json");
+  assert.equal(bytes.length, entry.size);
+  const records = JSON.parse(bytes);
+  assert.equal(records.length, entry.count);
+  assert(
+    records.every(
+      (t) =>
+        t[0].startsWith(id) &&
+        t[7].length &&
+        t.slice(3, 7).every((n) => n >= 0),
+    ),
+  );
+}
