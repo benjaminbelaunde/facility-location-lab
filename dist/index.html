@@ -3,130 +3,144 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Access Atlas · Facility planner</title>
+    <meta
+      name="description"
+      content="Compare facility locations, travel distances, and service coverage. Explore p-median and maximum coverage models with U.S. Census and OpenStreetMap data."
+    />
+    <title>Facility Location Lab</title>
     <link rel="stylesheet" href="style.css" />
     <script defer src="regions.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
     <header>
-      <b><span class="brand">◈</span> Access Atlas</b
-      ><span class="subtitle">Facility location planner</span
+      <b><span class="brand">◈</span> Facility Location Lab</b
+      ><span class="subtitle"
+        >Compare facility locations, travel distances, and service
+        coverage.</span
       ><button id="help">Methodology</button
       ><button id="save" disabled>↓ Export</button>
     </header>
     <main>
-      <aside>
+      <aside id="controls">
         <form id="settings">
-          <h2>Study area</h2>
-          <label
-            >Study region<select id="region">
-              <option value="bay">San Francisco Bay Area</option>
-              <option value="portland">Portland – Vancouver</option>
-              <option value="dc">Washington, DC</option>
-              <option value="denver">Denver County</option>
-              <option value="custom" id="custom" hidden>Custom area</option>
-            </select></label
-          >
-          <button type="button" id="browse">
-            Search U.S. cities &amp; counties
-          </button>
-          <label
-            >Distance method<select id="method">
-              <option value="road">Road network</option>
-              <option value="direct">Straight-line</option>
-            </select></label
-          >
-          <p id="availability"></p>
-          <details>
-            <summary id="summary">Counties</summary>
-            <div id="counties"></div>
-          </details>
-          <h2>Scenario</h2>
-          <label
-            >Starting point<select id="preset">
-              <option value="delivery">Delivery hubs</option>
-              <option value="health">Hospital access · 60+</option>
-            </select></label
-          >
-          <label
-            >Demand measure<select id="population">
-              <option value="study">Ages 20–39 · income adjusted</option>
-              <option value="older">Residents aged 60+</option>
-              <option value="young">Residents aged 20–39</option>
-              <option value="population">All residents</option>
-              <option value="homes">Households</option>
-              <option value="mix">Custom demand score</option>
-            </select></label
-          >
-          <div id="mix" hidden></div>
-          <label
-            >Objective<select id="objective">
-              <option value="median">Minimize average · p-median</option>
-              <option value="coverage">Maximize coverage</option>
-            </select></label
-          >
-          <label
-            >Travel direction<select id="direction">
-              <option value="out">Facility → population</option>
-              <option value="in">Population → facility</option>
-            </select></label
-          >
-          <div class="pair">
+          <div class="inputs">
             <label
-              >Max facilities<input
-                id="count"
-                type="number"
-                min="1"
-                max="10"
-                value="3"
-                required /></label
-            ><label
-              >Measure<select id="metric">
-                <option>km</option>
-                <option>min</option>
+              >Study area<select id="region">
+                <option value="bay">San Francisco Bay Area</option>
+                <option value="portland">Portland – Vancouver</option>
+                <option value="dc">Washington, DC</option>
+                <option value="denver">Denver County</option>
+                <option value="custom" id="custom" hidden>Custom area</option>
               </select></label
             >
-          </div>
-          <div class="pair">
+            <button type="button" id="browse">
+              Search U.S. cities &amp; counties
+            </button>
             <label
-              >Threshold<input
-                type="number"
-                min="0.1"
-                max="2000"
-                step="any"
-                required
-                id="threshold"
-                value="50" /></label
-            ><label id="speedLabel" hidden
-              >Speed (km/h)<input
-                type="number"
-                min="1"
-                max="150"
-                step="any"
-                required
-                id="speed"
-                value="35"
-            /></label>
+              >Scenario<select id="preset">
+                <option value="delivery">Delivery hubs</option>
+                <option value="health">Hospital access · 60+</option>
+                <option value="general">General facilities</option>
+              </select></label
+            >
+            <div class="pair">
+              <label
+                >Max facilities<input
+                  id="count"
+                  type="number"
+                  min="1"
+                  max="10"
+                  value="3"
+                  required /></label
+              ><label
+                >Units<select id="metric">
+                  <option>km</option>
+                  <option>min</option>
+                </select></label
+              >
+            </div>
+            <label
+              >Distance method<select id="method">
+                <option value="road">Road network</option>
+                <option value="direct">Straight-line</option>
+              </select></label
+            >
+            <p id="availability"></p>
+            <div class="pair">
+              <label
+                >Threshold <span id="units"></span
+                ><input
+                  type="number"
+                  min="0.1"
+                  max="2000"
+                  step="any"
+                  required
+                  id="threshold"
+                  value="50" /></label
+              ><label id="speedLabel" hidden
+                >Speed (km/h)<input
+                  type="number"
+                  min="1"
+                  max="150"
+                  step="any"
+                  required
+                  id="speed"
+                  value="35"
+              /></label>
+            </div>
+            <details id="model">
+              <summary>Model settings</summary>
+              <label
+                >Demand measure<select id="population">
+                  <option value="study">Ages 20–39 · income adjusted</option>
+                  <option value="older">Residents aged 60+</option>
+                  <option value="young">Residents aged 20–39</option>
+                  <option value="population">All residents</option>
+                  <option value="homes">Households</option>
+                  <option value="mix">Custom demand score</option>
+                </select></label
+              >
+              <div id="mix" hidden></div>
+              <label
+                >Objective<select id="objective">
+                  <option value="median">Minimize average · p-median</option>
+                  <option value="coverage">Maximize coverage</option>
+                </select></label
+              >
+              <label
+                >Travel direction<select id="direction">
+                  <option value="out">Facility → population</option>
+                  <option value="in">Population → facility</option>
+                </select></label
+              >
+              <details>
+                <summary id="summary">Counties</summary>
+                <div id="counties"></div>
+              </details>
+            </details>
+            <details id="fixed">
+              <summary id="lockTitle">Locked sites (0)</summary>
+              <p>
+                Select a tract on the map to lock its candidate site in every
+                layout.
+              </p>
+              <div id="locks"></div>
+            </details>
           </div>
-          <details id="fixed">
-            <summary id="lockTitle">Locked sites (0)</summary>
-            <p>
-              Click eligible tracts on the map to keep those sites in every
-              layout.
-            </p>
-            <div id="locks"></div>
-          </details>
-          <button id="run" disabled>Compare layouts ↗</button
-          ><small id="status" role="status">Loading regional data…</small>
+          <div class="submit">
+            <button id="edit" type="button">Settings</button
+            ><button id="run" disabled>Compare layouts ↗</button
+            ><small id="status" role="status">Loading regional data…</small>
+          </div>
         </form>
       </aside>
-      <section>
+      <section id="lab">
+        <small id="location"></small>
+        <h1 id="title">Preparing the Bay Area example…</h1>
+        <p id="answer" aria-live="polite"></p>
         <div class="intro">
-          <div>
-            <small id="location">REGIONAL ACCESS</small>
-            <h1 id="title">Service areas</h1>
-          </div>
+          <div id="options" role="group" aria-label="Select layout"></div>
           <select id="layer" aria-label="Map view">
             <option value="areas">Service areas</option>
             <option value="gaps">Threshold coverage</option>
@@ -134,6 +148,25 @@
           </select>
         </div>
         <div id="metrics"></div>
+        <details id="contrast" hidden>
+          <summary>Compare distance methods</summary>
+          <p id="difference"></p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sites chosen by</th>
+                  <th>Evaluated by</th>
+                  <th id="average">Mean</th>
+                  <th>Coverage</th>
+                </tr>
+              </thead>
+              <tbody id="experiment"></tbody>
+            </table>
+          </div>
+          <div id="changes"></div>
+          <button id="switch">View alternate layout</button>
+        </details>
         <div id="map">
           <svg
             id="canvas"
@@ -146,10 +179,16 @@
             ><button id="home" aria-label="Fit map">⌂</button>
           </div>
           <div id="tip" hidden></div>
+          <div id="detail" hidden>
+            <button id="hideDetail" aria-label="Close tract details">×</button
+            ><b id="tractName"></b>
+            <p id="facts"></p>
+            <button id="lock"></button>
+          </div>
           <div id="legend"></div>
         </div>
         <div class="caption">
-          Click a tract to lock a site · Drag to pan
+          Select a tract for details or to lock a site · Drag to pan
           <a href="https://www.openstreetmap.org/copyright"
             >© OpenStreetMap contributors</a
           >
@@ -161,10 +200,10 @@
             <thead>
               <tr>
                 <th>Sites</th>
-                <th>Mean</th>
-                <th>90th pct.</th>
+                <th id="mean">Mean</th>
+                <th>90th percentile</th>
                 <th>Coverage</th>
-                <th>Gain</th>
+                <th>Coverage gain</th>
                 <th>Unreachable</th>
               </tr>
             </thead>
@@ -172,11 +211,6 @@
           </table>
         </div>
         <p id="sites"></p>
-        <div id="contrast" hidden>
-          <h2>Road vs. straight-line</h2>
-          <p id="difference"></p>
-          <button id="switch">View alternate layout</button>
-        </div>
       </section>
     </main>
     <dialog id="picker">
@@ -203,14 +237,25 @@
       <p id="estimate" role="status"></p>
       <button disabled id="prepare">Prepare region ↗</button>
       <p>
-        Access Atlas loads and caches data automatically when browser storage is
-        available. Road coverage includes the Bay Area, Portland–Vancouver,
-        Denver County and Washington, DC.
+        Facility Location Lab loads and caches data automatically when browser
+        storage is available. Road coverage includes the Bay Area,
+        Portland–Vancouver, Denver County and Washington, DC.
       </p>
     </dialog>
     <dialog id="info">
       <button id="close">Close</button>
       <h2>How to read the results</h2>
+      <p>
+        Each layout reselects all unlocked sites. The coverage gain compares
+        adjacent layouts in percentage points. A locked baseline has no
+        preceding comparison.
+      </p>
+      <p>
+        For the distance experiment, the first two rows evaluate both sets of
+        sites using the same directed roads. The third row shows the
+        straight-line estimate for those same straight-line choices. Matching
+        tract IDs count as unchanged even if the pin numbers differ.
+      </p>
       <p>
         Each tract represents its residents at a single point. Straight-line
         mode uses great-circle distances between tract interior points.

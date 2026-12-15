@@ -1,15 +1,24 @@
-# Access Atlas
+# Facility Location Lab
+
+Compare facility locations, travel distances, and service coverage.
+
+[Open the Bay Area example](https://facility-location-lab.vercel.app/). Choose **2 hubs** and **3 hubs** above the map to see which tracts each hub serves. At 50 km by road, modeled coverage rises from 85.9% to 91.7%. Open **Compare distance methods** to see which sites change when straight-line distance guides the selection and how both layouts perform on roads.
 
 Where should facilities go, and how much does the next one improve access? Compare up to ten sites across the United States. Select **Search U.S. cities & counties** and choose up to 4,000 tracts in whole counties. A place search selects the county nearest the Census Gazetteer reference point. Include additional counties for cities that cross boundaries. The browser runs the solver in a Web Worker using packaged road distances. No API key or database service is required.
 
 ## Run locally
+
+```sh
+git clone https://github.com/benjaminbelaunde/facility-location-lab.git
+cd facility-location-lab
+```
 
 From this directory run `python3 -m http.server 8000 --directory dist` and visit [localhost](http://localhost:8000). Run `node test.js` to verify the study benchmarks and coverage calculations.
 
 ## Reproduce two examples
 
 - **Delivery hubs** — Open the default Bay Area layout. With income-adjusted ages 20–39, outbound roads and all nine counties, the one-, two- and three-site means are 45.07, 28.09 and 23.36 km. Their weighted 90th percentiles are 74.30, 61.34 and 47.02 km.
-- **Hospital access** — Select Hospital access and compare layouts. At 35 km/h a 30-minute threshold corresponds to 17.5 road km. Travel runs from residents aged 60+ to hypothetical facilities. Click eligible tracts to represent an existing network, then compare again to see the locked baseline and possible additions. Real hospitals, clinical capacity and traffic are outside this model.
+- **Hospital access** — Select Hospital access and compare layouts. At 35 km/h a 30-minute threshold corresponds to 17.5 road km. Travel runs from residents aged 60+ to hypothetical facilities. Click an eligible tract and select **Lock this site** for each existing facility, then compare again to see the locked baseline and possible additions. Real hospitals, clinical capacity and traffic are outside this model.
 
 Choose demand and candidate counties independently. Routes can cross unselected counties. The demand layer shows relative totals per tract. A custom score combines normalized regional shares in proportion to the weights entered. It can mix overlapping groups and has no headcount interpretation. The original study weights ages 20–39 by 0.75 plus half the regional income percentile. The reference population, road snap and selected site are tract-level approximations. Markers identify tracts at interior points.
 

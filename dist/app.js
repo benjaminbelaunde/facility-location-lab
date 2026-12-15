@@ -84,6 +84,8 @@ function preset() {
   $("mix").hidden = true;
   $("speedLabel").hidden = !hospital;
   $("speed").disabled = !hospital;
+  if ($("preset").value === "general") $("population").value = "population";
+  $("units").textContent = "(" + $("metric").value + ")";
 }
 function countiesFor(key) {
   return counties.filter((_, i) => $(key + i).checked);
@@ -104,6 +106,7 @@ function lockList() {
     .join(" ");
 }
 function dirty() {
+  $("detail").hidden = true;
   $("save").disabled = true;
   $("contrast").hidden = true;
   $("status").textContent =
@@ -127,6 +130,7 @@ function toggle(i) {
     $("count").value = Math.max(locks.length, +$("count").value);
   }
   $("fixed").open = true;
+  preferredCount = +$("count").value;
   lockList();
   dirty();
   draw();
@@ -145,12 +149,15 @@ $("settings").onchange = (e) => {
     for (const key of Object.keys(labels))
       $("w" + key).value = Math.max(0, Math.min(1000, +$("w" + key).value));
   }
+  $("units").textContent = "(" + $("metric").value + ")";
   if (ready) dirty();
 };
 function compare(data) {
   const key = $("population").value;
   config = {
     region,
+    scenario: $("preset").value,
+    demandLabel: $("population").selectedOptions[0].text,
     version: "2026.12.2",
     countyIds: region === "custom" ? currentIds : packages[region].ids,
     method: $("method").value,
@@ -173,6 +180,10 @@ function compare(data) {
   };
   ready = false;
   $("contrast").hidden = true;
+  $("options").replaceChildren();
+  $("detail").hidden = true;
+  $("answer").textContent = "";
+  $("title").textContent = "Comparing layouts…";
   $("settings").inert = true;
   $("tip").hidden = true;
   $("run").disabled = $("save").disabled = true;
@@ -191,7 +202,10 @@ function compare(data) {
 }
 $("settings").onsubmit = (e) => {
   e.preventDefault();
-  if (ready) compare();
+  if (ready) {
+    compare();
+    if (window.innerWidth <= 760) $("lab").scrollIntoView();
+  }
 };
 function finish(error) {
   ready = true;
@@ -215,6 +229,9 @@ async function load() {
   $("contrast").hidden = true;
   $("availability").textContent = "";
   $("tip").hidden = true;
+  $("detail").hidden = true;
+  $("options").replaceChildren();
+  $("answer").textContent = "";
   $("title").textContent = "Preparing region…";
   $("summary").textContent = "Counties";
   lockList();
@@ -286,7 +303,10 @@ async function load() {
       if (id !== generation) return;
       finish(data.error);
       alternate = data.alternate;
-      if (data.error) return;
+      if (data.error) {
+        $("title").textContent = data.error;
+        return;
+      }
       layouts = data.layouts;
       $("save").disabled = false;
       show(layouts.length - 1);
@@ -301,111 +321,226 @@ async function load() {
   }
 }
 
+const ordinal = [
+  "",
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+];
+const words = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+];
+function noun(count) {
+  if (config.scenario === "health")
+    return count === 1 ? "hospital" : "hospitals";
+  if (config.scenario === "delivery") return count === 1 ? "hub" : "hubs";
+  return count === 1 ? "facility" : "facilities";
+}
+function travel(value) {
+  return isFinite(value) ? number(value) + " " + config.metric : "—";
+}
+function renderExperiment(row, index) {
+  $("contrast").hidden = !alternate || $("save").disabled;
+  if ($("contrast").hidden) return;
+  const road = config.method === "road" ? row : alternate[index];
+  const direct = config.method === "direct" ? row : alternate[index];
+  const unique = (a, b) => a.chosen.filter((j) => !b.chosen.includes(j));
+  const changed = unique(road, direct);
+  $("difference").textContent = changed.length
+    ? changed.length +
+      " of " +
+      road.chosen.length +
+      " proposed sites change when the selection method changes."
+    : "Both methods select the same sites.";
+  $("average").textContent = $("mean").textContent;
+  $("experiment").innerHTML = [
+    ["Road network", "Road network", road],
+    ["Straight-line", "Road network", direct.onRoads],
+    ["Straight-line", "Straight-line", direct],
+  ]
+    .map(
+      ([method, evaluation, result]) =>
+        "<tr><td>" +
+        method +
+        "</td><td>" +
+        evaluation +
+        "</td><td>" +
+        travel(result.mean) +
+        "</td><td>" +
+        percent(result.coverage) +
+        "</td></tr>",
+    )
+    .join("");
+  $("changes").replaceChildren();
+  if (changed.length) {
+    for (const [label, sites] of [
+      ["Road network only", changed],
+      ["Straight-line only", unique(direct, road)],
+    ]) {
+      const line = document.createElement("p");
+      line.textContent =
+        label +
+        " — " +
+        sites
+          .map((j) => tracts[j].county + " tract " + tracts[j].id.slice(5))
+          .join(", ");
+      $("changes").append(line);
+    }
+  }
+  $("switch").textContent =
+    config.method === "road" ? "Show straight-line layout" : "Show road layout";
+}
 function show(index) {
   selected = index;
   const row = layouts[index],
-    unit = config.metric,
-    limit = config.threshold + " " + unit;
+    count = row.chosen.length,
+    previous = layouts[index - 1];
+  const method = config.method === "road" ? "by road" : "in a straight line";
+  const unit = config.metric;
+  const limit = config.threshold + " " + unit;
+  const subject = config.scenario === "delivery" ? "delivery hub" : noun(1);
+  const population = labels[config.measure];
+  const target =
+    {
+      older: "residents aged 60+",
+      young: "residents aged 20–39",
+      population: "residents",
+      homes: "households",
+    }[config.measure] || "modeled demand";
+  const quantity = population ? "How many" : "How much";
   $("location").textContent =
-    $("region").selectedOptions[0].text.toUpperCase() +
-    " · " +
-    (config.method === "direct" ? "STRAIGHT-LINE" : "ROAD NETWORK");
-  if (alternate && !$("save").disabled) {
-    const road = config.method === "road" ? row : alternate[index];
-    const direct = config.method === "direct" ? row : alternate[index];
-    const changed = road.chosen.filter(
-      (j) => !direct.chosen.includes(j),
-    ).length;
-    $("contrast").hidden = false;
-    $("difference").textContent =
-      changed +
-      " of " +
-      row.chosen.length +
-      " sites change. Mean " +
-      (unit === "km" ? "distance" : "time") +
-      " is " +
-      number(road.mean) +
-      " " +
-      unit +
-      " by road and " +
-      number(direct.mean) +
-      " " +
-      unit +
-      " in a straight line. Coverage is " +
-      percent(road.coverage) +
-      " and " +
-      percent(direct.coverage) +
-      ", respectively.";
-    $("difference").textContent +=
-      " Using roads to evaluate both layouts, the straight-line sites cover " +
-      percent(direct.onRoads.coverage) +
-      " with a mean of " +
-      number(direct.onRoads.mean) +
-      " " +
-      unit +
-      ".";
-    $("switch").textContent =
-      config.method === "road"
-        ? "Show straight-line layout"
-        : "Show road layout";
-  }
-  const raw = labels[config.measure];
-  const covered = row.records.reduce(
-    (sum, r) =>
-      sum + (r.d <= config.threshold ? tracts[r.i][config.measure] : 0),
-    0,
-  );
-  $("title").textContent =
-    row.chosen.length +
-    " " +
-    (row.chosen.length === 1 ? "facility" : "facilities") +
+    $("region").selectedOptions[0].text +
     " · " +
     (config.objective === "median" ? "P-median" : "Maximum coverage");
-  $("metrics").innerHTML = [
-    ["Mean · " + unit, number(row.mean)],
-    ["90th percentile · " + unit, number(row.p90)],
-    ["Within " + limit, percent(row.coverage)],
-    raw
-      ? [
-          config.measure === "homes" ? "Households served" : "Residents served",
-          covered.toLocaleString("en-US"),
-        ]
-      : ["Unreachable", percent(row.unreachable)],
+  const article = count === 8 ? "an" : "a";
+  $("title").textContent = previous
+    ? quantity +
+      " more " +
+      (population ? "people" : "demand") +
+      " can " +
+      article +
+      " " +
+      ordinal[count] +
+      " " +
+      subject +
+      " reach?"
+    : quantity +
+      " " +
+      (population ? "people" : "demand") +
+      " can " +
+      words[count] +
+      " " +
+      (count === 1 ? subject : noun(count)) +
+      " reach?";
+  if (config.measure === "homes")
+    $("title").textContent = $("title").textContent.replace(
+      "people",
+      "households",
+    );
+  if (config.scenario === "health" && config.inbound) {
+    $("title").textContent = previous
+      ? "How does " +
+        article +
+        " " +
+        ordinal[count] +
+        " hospital change access?"
+      : "Who can reach " + words[count] + " " + noun(count) + "?";
+  }
+  let summary =
+    percent(row.coverage) +
+    " of " +
+    target +
+    (population ? " are" : " is") +
+    " within " +
+    limit +
+    " " +
+    method;
+  if (previous) {
+    const delta = (row.coverage - previous.coverage) * 100;
+    const gain = Math.abs(delta).toFixed(1);
+    const change =
+      gain === "0.0"
+        ? "unchanged at this precision"
+        : (delta > 0 ? "up " : "down ") +
+          gain +
+          " percentage point" +
+          (gain === "1.0" ? "" : "s");
+    summary +=
+      ", " + change + " from " + words[count - 1] + " " + noun(count - 1);
+  }
+  $("answer").textContent = summary + ".";
+  $("options").replaceChildren(
+    ...layouts.map((layout, i) => {
+      const button = document.createElement("button");
+      const n = layout.chosen.length;
+      button.textContent = n + " " + noun(n);
+      button.setAttribute("aria-pressed", i === index);
+      button.onclick = () => {
+        show(i);
+        $("options").children[i].focus({ preventScroll: true });
+      };
+      return button;
+    }),
+  );
+  $("metrics").textContent = [
+    config.demandLabel,
+    config.method === "road" ? "Road network" : "Straight-line",
+    limit + (unit === "min" ? " at " + config.speed + " km/h" : ""),
+    row.unreachable > 0.000001 ? percent(row.unreachable) + " unreachable" : "",
   ]
-    .map(
-      ([name, value]) =>
-        "<div>" + name + "<strong>" + value + "</strong></div>",
-    )
-    .join("");
+    .filter(Boolean)
+    .join(" · ");
+  $("mean").textContent = unit === "min" ? "Mean time" : "Mean distance";
+  renderExperiment(row, index);
   $("results").innerHTML = layouts
-    .map(
-      (r, i) =>
+    .map((r, i) => {
+      const n = r.chosen.length;
+      const gain = i
+        ? ((r.coverage - layouts[i - 1].coverage) * 100).toFixed(1) + " pp"
+        : "—";
+      return (
         '<tr class="' +
         (i === index ? "active" : "") +
         '" data-index="' +
         i +
-        '"><td><button>' +
-        r.chosen.length +
+        '"><td><button aria-pressed="' +
+        (i === index) +
+        '">' +
+        n +
+        " " +
+        noun(n) +
         "</button></td><td>" +
-        number(r.mean) +
-        " " +
-        unit +
+        travel(r.mean) +
         "</td><td>" +
-        number(r.p90) +
-        " " +
-        unit +
+        travel(r.p90) +
         '</td><td><span style="width:' +
-        r.coverage * 80 +
+        r.coverage * 65 +
         'px"></span>' +
         percent(r.coverage) +
         "</td><td>" +
-        (i
-          ? ((r.coverage - layouts[i - 1].coverage) * 100).toFixed(1) + " pp"
-          : "—") +
+        gain +
         "</td><td>" +
         percent(r.unreachable) +
-        "</td></tr>",
-    )
+        "</td></tr>"
+      );
+    })
     .join("");
   $("sites").textContent = row.chosen
     .map(
@@ -418,9 +553,47 @@ function show(index) {
         tracts[j].id +
         (config.locks.includes(j) ? " (locked)" : ""),
     )
-    .join("     /     ");
+    .join("   /   ");
+  $("detail").hidden = true;
+  $("tip").hidden = true;
   draw();
 }
+function inspectTract(i) {
+  const t = tracts[i],
+    layout = layouts[selected];
+  const record = layout.records.find((r) => r.i === i);
+  const assigned = record ? layout.chosen.indexOf(record.assigned) : -1;
+  $("tip").hidden = true;
+  $("detail").hidden = false;
+  $("tractName").textContent = t.county + " · Tract " + t.id.slice(5);
+  const trip = !record
+    ? "Outside demand area"
+    : assigned < 0
+      ? "Unreachable"
+      : travel(record.d) + " · " + noun(1) + " " + (assigned + 1);
+  $("facts").textContent =
+    trip +
+    " · " +
+    t.population.toLocaleString() +
+    " residents · " +
+    t.older.toLocaleString() +
+    " aged 60+";
+  const locked = locks.includes(i);
+  const eligible = t.site && countiesFor("s").includes(t.county);
+  $("lock").disabled = !locked && (!eligible || locks.length >= 10);
+  $("lock").textContent = locked
+    ? "Unlock this site"
+    : !eligible
+      ? "Ineligible site"
+      : locks.length >= 10
+        ? "Site limit reached"
+        : "Lock this site";
+  $("lock").onclick = () => {
+    toggle(i);
+    $("detail").hidden = true;
+  };
+}
+$("hideDetail").onclick = () => ($("detail").hidden = true);
 $("switch").onclick = () => {
   if (!alternate || $("save").disabled) return;
   [layouts, alternate] = [alternate, layouts];
@@ -520,6 +693,7 @@ function draw() {
       position();
       return;
     }
+    if (!$("detail").hidden) return;
     const i = e.target.dataset.i;
     $("tip").hidden = i === undefined;
     if (i === undefined) return;
@@ -626,16 +800,18 @@ $("canvas").onpointerdown = (e) => {
 $("canvas").onpointerup = () => {
   const i = drag?.i;
   drag = null;
-  if (!moved && i !== undefined) toggle(+i);
+  if (!moved && i !== undefined) inspectTract(+i);
 };
 $("canvas").onpointercancel = () => (drag = null);
 $("canvas").onpointerleave = () => ($("tip").hidden = true);
 window.onresize = position;
 $("layer").onchange = draw;
+$("edit").onclick = () => $("controls").scrollIntoView();
 $("help").onclick = () => $("info").showModal();
 $("close").onclick = () => $("info").close();
 $("save").onclick = () => {
   const output = {
+    app: "Facility Location Lab",
     config,
     tractIds: tracts.map((t) => t.id),
     layouts,
@@ -645,7 +821,7 @@ $("save").onclick = () => {
   link.href = URL.createObjectURL(
     new Blob([JSON.stringify(output)], { type: "application/json" }),
   );
-  link.download = "atlas-" + region + ".json";
+  link.download = "facility-location-lab-" + region + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
