@@ -1,29 +1,37 @@
-# Bay Area Same-Day Fulfillment
+# Access Atlas
 
-Where should a same-day delivery service put its first hub, and at what order volume does another hub pay for itself?
+Where should facilities go, and how much does the next one improve access? Compare up to ten sites across the San Francisco Bay Area or Portland–Vancouver. The browser runs the solver in a Web Worker using packaged road distances. No API key or database service is required.
 
-This project applies facility location and route simulation to the nine-county San Francisco Bay Area. Bridges, shorelines, and one-way streets can change which hub serves a neighborhood. The analysis follows that choice through to driver shifts, fleet mileage, warehouse costs, and the share of orders delivered.
+## Run locally
 
-**Status:** This README previews the planned open-source release. The notebooks, data preparation instructions, and figures are forthcoming.
+From this directory run `python3 -m http.server 8000 --directory dist` and visit [localhost](http://localhost:8000). Run `node test.js` to verify the study benchmarks and coverage calculations.
 
-## How the analysis compares hub layouts
+## Reproduce two examples
 
-| Decision | Method and criteria |
-| --- | --- |
-| Estimate where orders originate | Build Census tract demand scenarios from American Community Survey population, household, and income estimates. Compare an age-only baseline with scenarios that give higher-income tracts more weight. |
-| Choose hub locations | Use a demand-weighted p-median model to select candidate hubs by straight-line or directed OpenStreetMap road distance. Evaluate both sets of sites on the road network using mean distance and the distance needed to reach 90% of estimated demand. |
-| Check delivery feasibility | Simulate the same daily orders for each layout. Build routes with drive time, time per stop, and a return-to-hub shift limit. Compare driver shifts and mileage at a 90% daily delivery target. |
-| Compare operating costs | Add driver labor, fleet and mileage costs, warehouse staffing, rent, and overhead. Test one-, two-, and three-hub layouts across order volumes. |
+- **Delivery hubs** — Open the default Bay Area layout. With income-adjusted ages 20–39, outbound roads and all nine counties, the one-, two- and three-site means are 45.07, 28.09 and 23.36 km. Their weighted 90th percentiles are 74.30, 61.34 and 47.02 km.
+- **Hospital access** — Select Hospital access and compare layouts. At 35 km/h a 30-minute threshold corresponds to 17.5 road km. Travel runs from residents aged 60+ to hypothetical facilities. Click eligible tracts to represent an existing network, then compare again to see the locked baseline and possible additions. Real hospitals, clinical capacity and traffic are outside this model.
 
-## What the first release will include
+Choose demand and candidate counties independently. Routes can cross unselected counties. The demand layer shows relative totals per tract. A custom score combines normalized regional shares in proportion to the weights entered. It can mix overlapping groups and has no headcount interpretation. The original study weights ages 20–39 by 0.75 plus half the regional income percentile. The reference population, road snap and selected site are tract-level approximations. Markers identify tracts at interior points.
 
-- A Python notebook that walks through demand weighting, hub selection, route simulation, and scenario comparison.
-- Data sources and preparation instructions for rebuilding the Census tract inputs and directed road network.
-- Selected demand and service-area maps, plus a scenario comparison showing how the cost ranking changes with daily order volume.
-- A guide to the decision criteria for an Alameda County pilot and regional expansion, including assumptions to test with observed order demand and delivery times.
+## How selection works
 
-The study uses tract-level demand proxies, a fixed driving speed, and modeled warehouse costs. The release will document these assumptions so readers can see where local data would change the decision.
+P-median minimizes weighted travel, penalizing unreachable pairs at twice the maximum finite travel value plus one unit. Maximum coverage minimizes the weighted share outside the threshold. Each addition starts from the preceding layout and allows improving single-site swaps, except for locked sites. The algorithm can settle at a local optimum. Each row shows coverage change in percentage points. The mean excludes unreachable demand, while the 90th percentile includes it. A dash denotes an undefined or infinite result.
 
-## Project origin
+JSON exports contain the settings, an ordered GEOID array, layouts and assignments. Site and demand indexes are zero-based positions in that array. A destination of -1 indicates no reachable site. Nonfinite values serialize as null. To rerun with Node, pass the saved config to the solver as in test.js with the same data version.
 
-Developed by Benjamin Belaunde for the Human Mobility & Network Science course at UC Berkeley in December 2026.
+## Regional data
+
+The bundled files are ready to run. Each region uses one JSON array of tracts and a little-endian Float32 matrix in km. Entry i × N + j is the directed distance from tract i to tract j. Infinity represents a missing route. Use the same ordering for both files.
+
+- U.S. Census Bureau, [2019–2023 ACS five-year tables](https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/) B01001 and B11001, with B19013 in the Bay Area study. Boundaries use [2023 Census cartographic files](https://www2.census.gov/geo/tiger/GENZ2023/shp/) at 1:500,000. Water-only tracts may have no polygon.
+- Road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The road matrices are distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Original code and documentation use the [MIT License](LICENSE).
+- Bay Area uses the November 21, 2026 Northern California Geofabrik study graph and the original 1,737 candidates. The package preserves the study's candidate restrictions even for alternative populations.
+- Portland–Vancouver uses the December 12, 2026 [BBBike Portland extract](https://download.bbbike.org/osm/bbbike/Portland/). A 3 km snap limit leaves 71 of 533 tracts unmatched across Clackamas, Multnomah, Washington and Clark. These gaps reduce modeled coverage. They do not establish actual lack of access. The road model uses simplified driving permissions and one-way rules.
+
+## Prepare another package
+
+Use Python with numpy, scipy, pyshp, shapely and osmium. To reproduce the Portland workflow, download acsdt5y2023-b01001.dat as atlas-age.dat, acsdt5y2023-b11001.dat, cb_2023_41_tract_500k.zip, cb_2023_53_tract_500k.zip and Portland.osm.pbf into one input directory. Run `python3 prepare.py INPUT_DIRECTORY portland`. The latest road extract changes over time. For another metro, adapt the state files, county FIPS codes, road extract and longitude scaling in prepare.py. Register the metro in index.html and supply its bounds and labels in app.js. Check the snap gaps and benchmark the resulting matrix before use.
+
+Rebuilding the historical Bay Area matrix with `python3 prepare.py INPUT_DIRECTORY bay STUDY_DIRECTORY` also requires the California tract zip as atlas-ca.zip and original study intermediates (three_hub_tract_assignments.csv, tract_road_distances_connected.npz and road_graph.npz). The repository includes the finished matrix. The source graph and intermediate files are external.
+
+Based on Benjamin Belaunde’s December 2026 Human Mobility & Network Science project at UC Berkeley.

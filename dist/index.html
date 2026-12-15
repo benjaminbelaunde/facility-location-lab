@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Access Atlas · Facility planner</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <b><span class="brand">◈</span> Access Atlas</b
+      ><span class="subtitle">Facility location planner</span
+      ><button id="help">Methodology</button
+      ><button id="save" disabled>↓ Export</button>
+    </header>
+    <main>
+      <aside>
+        <form id="settings">
+          <h2>Study area</h2>
+          <label
+            >Metro area<select id="region">
+              <option value="bay">San Francisco Bay Area</option>
+              <option value="portland">Portland – Vancouver</option>
+            </select></label
+          >
+          <details>
+            <summary id="summary">Counties</summary>
+            <div id="counties"></div>
+          </details>
+          <h2>Scenario</h2>
+          <label
+            >Starting point<select id="preset">
+              <option value="delivery">Delivery hubs</option>
+              <option value="health">Hospital access · 60+</option>
+            </select></label
+          >
+          <label
+            >Demand measure<select id="population">
+              <option value="study">Ages 20–39 · income adjusted</option>
+              <option value="older">Residents aged 60+</option>
+              <option value="young">Residents aged 20–39</option>
+              <option value="population">All residents</option>
+              <option value="homes">Households</option>
+              <option value="mix">Custom demand score</option>
+            </select></label
+          >
+          <div id="mix" hidden></div>
+          <label
+            >Objective<select id="objective">
+              <option value="median">Minimize average · p-median</option>
+              <option value="coverage">Maximize coverage</option>
+            </select></label
+          >
+          <label
+            >Travel direction<select id="direction">
+              <option value="out">Facility → population</option>
+              <option value="in">Population → facility</option>
+            </select></label
+          >
+          <div class="pair">
+            <label
+              >Max facilities<input
+                id="count"
+                type="number"
+                min="1"
+                max="10"
+                value="3"
+                required /></label
+            ><label
+              >Measure<select id="metric">
+                <option>km</option>
+                <option>min</option>
+              </select></label
+            >
+          </div>
+          <div class="pair">
+            <label
+              >Threshold<input
+                type="number"
+                min="0.1"
+                max="2000"
+                step="any"
+                required
+                id="threshold"
+                value="50" /></label
+            ><label id="speedLabel" hidden
+              >Speed (km/h)<input
+                type="number"
+                min="1"
+                max="150"
+                step="any"
+                required
+                id="speed"
+                value="35"
+            /></label>
+          </div>
+          <details id="fixed">
+            <summary id="lockTitle">Locked sites (0)</summary>
+            <p>
+              Click eligible tracts on the map to keep those sites in every
+              layout.
+            </p>
+            <div id="locks"></div>
+          </details>
+          <button id="run" disabled>Compare layouts ↗</button
+          ><small id="status" role="status">Loading regional data…</small>
+        </form>
+      </aside>
+      <section>
+        <div class="intro">
+          <div>
+            <small id="location">REGIONAL ACCESS</small>
+            <h1 id="title">Service areas</h1>
+          </div>
+          <select id="layer" aria-label="Map view">
+            <option value="areas">Service areas</option>
+            <option value="gaps">Threshold coverage</option>
+            <option value="demand">Demand intensity</option>
+          </select>
+        </div>
+        <div id="metrics"></div>
+        <div id="map">
+          <svg
+            id="canvas"
+            role="img"
+            aria-label="Tracts and facility locations"
+          ></svg>
+          <div id="zoom">
+            <button id="plus" aria-label="Zoom in">+</button
+            ><button id="minus" aria-label="Zoom out">−</button
+            ><button id="home" aria-label="Fit map">⌂</button>
+          </div>
+          <div id="tip" hidden></div>
+          <div id="legend"></div>
+        </div>
+        <div class="caption">
+          Click a tract to lock a site · Drag to pan
+          <a href="https://www.openstreetmap.org/copyright"
+            >© OpenStreetMap contributors</a
+          >
+          · U.S. Census Bureau
+        </div>
+        <h2>Layout comparison</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Sites</th>
+                <th>Mean</th>
+                <th>90th pct.</th>
+                <th>Coverage</th>
+                <th>Gain</th>
+                <th>Unreachable</th>
+              </tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+        <p id="sites"></p>
+      </section>
+    </main>
+    <dialog id="info">
+      <button id="close">Close</button>
+      <h2>How to read the results</h2>
+      <p>
+        Each tract represents its residents at one road node. Sites are
+        illustrative tract locations. For an existing network, lock
+        representative sites and compare that baseline with additional sites.
+        Hospital examples measure geographic access only.
+      </p>
+      <p>
+        P-median minimizes weighted travel to the nearest facility. Maximum
+        coverage counts each tract once within the threshold. Greedy additions
+        and improving swaps can move unlocked sites between layouts. Solutions
+        are approximate.
+      </p>
+      <p>
+        Distances follow directed roads. Minutes assume one constant driving
+        speed. The mean covers reachable demand. Coverage and the 90th
+        percentile include unreachable demand. The solver penalizes an
+        unreachable trip at twice the largest finite trip plus one unit.
+      </p>
+      <p>
+        The Bay Area study weights residents aged 20–39 by 0.75 plus half their
+        tract’s regional income percentile. Custom weights mix normalized
+        shares, yielding a score. Demand intensity shows relative weight per
+        tract. A dash indicates an undefined mean or an unreachable percentile.
+      </p>
+      <p>
+        Sources include 2019–23 ACS B01001, B11001 and B19013, Census 2023 tract
+        boundaries and
+        <a href="https://www.openstreetmap.org/copyright"
+          >OpenStreetMap (ODbL)</a
+        >. Portland covers four counties in Oregon and Washington. Peripheral
+        tracts outside the road extract may be unreachable.
+      </p>
+    </dialog>
+  </body>
+</html>
