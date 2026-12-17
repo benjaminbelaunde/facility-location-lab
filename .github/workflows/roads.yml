@@ -1,0 +1,25 @@
+name: Build road tiles
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        states:
+          - "delaware california arizona alabama hawaii kentucky minnesota nevada oklahoma utah"
+          - "texas washington oregon alaska idaho louisiana mississippi new-hampshire rhode-island vermont"
+          - "new-york pennsylvania illinois arkansas indiana maine missouri new-jersey south-carolina west-virginia"
+          - "florida ohio michigan connecticut iowa maryland montana new-mexico south-dakota wisconsin"
+          - "colorado north-carolina georgia virginia district-of-columbia kansas massachusetts nebraska north-dakota tennessee wyoming"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: network
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libosmium2-dev osmium-tool
+      - run: bash network/build.sh
+        env:
+          STATES: ${{ matrix.states }}
