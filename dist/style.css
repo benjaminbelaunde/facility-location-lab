@@ -1095,3 +1095,33 @@ form .inputs h2 {
 #metrics {
   font-variant-numeric: tabular-nums;
 }
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 24px max(14px, 5%);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.site-footer h2 {
+  margin: 0 0 8px;
+}
+.site-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-footer p {
+  margin: 0;
+  font-size: inherit;
+}
+.site-footer a {
+  color: var(--accent-hover);
+  text-underline-offset: 0.2em;
+}
