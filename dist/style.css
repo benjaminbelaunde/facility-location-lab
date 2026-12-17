@@ -66,8 +66,18 @@ button:disabled {
   opacity: 0.5;
   cursor: wait;
 }
-#help {
+.tutorial {
   margin-left: auto;
+  padding: 8px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.tutorial:hover {
+  text-decoration: underline;
+}
+#help {
   border: 0;
 }
 main {
@@ -808,8 +818,9 @@ legend {
     font-size: 12px;
     padding: 5px 8px;
   }
-  #help {
-    margin-left: auto;
+  .tutorial {
+    font-size: 12px;
+    padding: 5px;
   }
   #steps {
     padding: 6px 0;
@@ -964,15 +975,30 @@ legend {
     scroll-margin-top: 45dvh;
   }
 }
-@media (max-width: 540px) {
+@media (max-width: 660px) {
   #help {
     margin-left: 0;
   }
-  nav {
-    margin-left: 0;
+  header {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
   }
-  header button {
-    margin-right: 5px;
+  nav {
+    grid-column: 2 / 4;
+    margin-left: auto;
+  }
+  .tutorial {
+    justify-self: start;
+    margin: 0;
+  }
+  .brand img {
+    max-width: 44vw;
+  }
+  .brand {
+    margin-right: 0;
+  }
+  nav a {
+    padding: 5px 8px;
   }
 }
 @media (max-height: 575px) {
