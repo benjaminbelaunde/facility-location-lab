@@ -30,7 +30,7 @@ for (const { path, size } of tree.tree) {
 const missing = states.filter((state) => !available.has(state));
 console.log(
   available.size,
-  "states and DC covered;",
+  "of 51 regions covered;",
   Object.keys(tiles).length,
   "tile locations. Missing:",
   missing.join(" "),
@@ -38,5 +38,14 @@ console.log(
 const covered = fips.filter((id, i) => available.has(states[i]));
 fs.writeFileSync(
   "dist/network.json",
-  JSON.stringify({ version: tree.sha, covered, tiles }),
+  JSON.stringify({
+    version: tree.sha,
+    covered,
+    tiles,
+    pending: Object.fromEntries(
+      fips.flatMap((id, i) =>
+        available.has(states[i]) ? [] : [[id, states[i]]],
+      ),
+    ),
+  }),
 );

@@ -25,8 +25,8 @@ async function graph(plan, progress) {
     latitude = new Int32Array(limit);
   async function load() {
     while (cursor < plan.files.length) {
-      const [path, bytes] = plan.files[cursor++];
-      const url = dataset + plan.version + "/" + path;
+      const [path, bytes, revision = plan.version] = plan.files[cursor++];
+      const url = dataset + revision + "/" + path;
       let data;
       const hit = await cache?.match(url).catch(() => null);
       if (hit) data = await tileBytes(hit, bytes).catch(() => null);

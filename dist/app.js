@@ -609,7 +609,11 @@ async function compare(both = false) {
         ? { package: activePack }
         : {
             version: plan.version,
-            tiles: plan.files.map(([name]) => name),
+            tiles: plan.files.map(([name, bytes, revision = plan.version]) => ({
+              name,
+              bytes,
+              revision,
+            })),
             missing: task.missing,
           };
     if (id !== generation) return;
@@ -682,6 +686,7 @@ async function load() {
         networkIndex = await fetch("network.json", { signal })
           .then((r) => r.json())
           .catch(() => null);
+      if (!pack) await includePublishedStates(networkIndex, rows, signal);
     }
     if (id !== generation) return;
     activePack = pack;

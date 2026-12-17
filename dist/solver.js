@@ -50,7 +50,22 @@ function solve(tracts, roads, config) {
   const { mass, total, demand } = demandProfile(tracts, config);
   const candidates = tracts
     .map((_, i) => i)
-    .filter((i) => tracts[i].site && config.sites.includes(tracts[i].county));
+    .filter((i) => tracts[i].site && config.sites.includes(tracts[i].county))
+    .filter(
+      (i) =>
+        !config.roadSource?.tiles ||
+        !roads?.cells ||
+        Number.isFinite(
+          roads.cells[roads.origins[i] * roads.width + roads.destinations[i]],
+        ),
+    );
+  if (
+    config.roadSource?.tiles &&
+    (count > candidates.length || locks.some((i) => !candidates.includes(i)))
+  )
+    throw Error(
+      "Choose fewer facilities or unlock sites without a road match.",
+    );
   if (
     count < locks.length ||
     count > candidates.length ||

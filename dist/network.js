@@ -53,3 +53,47 @@ function tilePlan(tracts, config, manifest) {
   return { version: manifest.version, files, bytes, indices };
 }
 if (typeof module !== "undefined") module.exports = { tilePlan };
+
+// A catalog can be deployed while the national archive is building. For a
+// missing state, check its small index without fetching roads in Geography.
+async function includePublishedStates(index, rows, signal) {
+  if (!index?.pending) return;
+  const ids = [...new Set(rows.map((t) => t.id.slice(0, 2)))].filter(
+    (id) => index.pending[id],
+  );
+  for (const id of ids) {
+    const state = index.pending[id];
+    if (!state || signal.aborted) continue;
+    try {
+      const response = await fetch(
+        "https://raw.githubusercontent.com/benjaminbelaunde/facility-location-lab/road-data/" +
+          state +
+          "/index.json",
+        { signal, credentials: "omit" },
+      );
+      if (!response.ok) continue;
+      const entries = Object.entries(await response.json());
+      if (
+        !entries.length ||
+        entries.some(
+          ([key, size]) =>
+            !/^[-]?\d+_\d+$/.test(key) ||
+            !Number.isSafeInteger(size) ||
+            size <= 0,
+        )
+      )
+        continue;
+      if (signal.aborted || !index.pending[id]) continue;
+      for (const [key, size] of entries)
+        (index.tiles[key] ??= []).push([
+          state + "/" + key + ".net.gz",
+          size,
+          "road-data",
+        ]);
+      index.covered.push(id);
+      delete index.pending[id];
+    } catch {
+      /* The pinned catalog still works offline. */
+    }
+  }
+}
