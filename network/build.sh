@@ -18,11 +18,11 @@ for state in $STATES; do
   if test -s "$state/index.json"; then continue; fi
   echo "Preparing $state"
   mkdir -p "$state"
-  cd "$state"
-  curl -fsSL --retry 4 --retry-all-errors --max-time 1200 --output "$RUNNER_TEMP/source.pbf" -w '%{url_effective}\n' "https://download.geofabrik.de/north-america/us/$state/$state-latest.osm.pbf" > source.txt
+  cd "$work/$state"
+  curl --connect-timeout 20 -fsSL --retry 3 --retry-all-errors --max-time 1200 --output "$RUNNER_TEMP/source.pbf" -w '%{url_effective}\n' "https://download.geofabrik.de/north-america/us/$state/$state-latest.osm.pbf" > source.txt || { echo "::warning::Unavailable extract for $state"; cd ..; continue; }
   osmium tags-filter "$RUNNER_TEMP/source.pbf" w/highway=motorway,trunk,primary,secondary,tertiary,motorway_link,trunk_link,primary_link,secondary_link,tertiary_link,residential,living_street,unclassified -o "$RUNNER_TEMP/roads.pbf" --overwrite
   "$RUNNER_TEMP/assemble" "$RUNNER_TEMP/roads.pbf"
-  gzip -n -6 *.net
+  gzip -n -6 -- *.net
   python3 -c 'import json,glob,os;print(json.dumps({x.split(".")[0]:os.path.getsize(x) for x in glob.glob("*.net.gz")}))' > index.json
   cd ..
   du -sh "$state"
