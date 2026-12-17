@@ -3,12 +3,19 @@
 }
 :root {
   font:
-    14px/1.4 system-ui,
+    14px/1.45 "GT America", Geist, "Helvetica Neue",
     sans-serif;
-  color: #193938;
-  background: #f7f8f5;
-  --line: #dbe3df;
-  --green: #13675a;
+  color: var(--ink);
+  background: var(--paper);
+  --line: #e2d7c9;
+  --ink: #272321;
+  --muted: #59473c;
+  --paper: #faf7f1;
+  --surface: #fffcf7;
+  --sand: #f3ebdd;
+  --gold: #c9a56b;
+  --accent: #a54c35;
+  --accent-hover: #853923;
 }
 body,
 h1,
@@ -17,7 +24,6 @@ p {
   margin: 0;
 }
 header,
-header b,
 .intro,
 .pair,
 #legend,
@@ -28,24 +34,13 @@ header b,
 }
 header {
   padding: 12px 3%;
-  background: white;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
-}
-header b {
-  font-size: 21px;
-  letter-spacing: -0.8px;
-}
-.brand {
-  color: white;
-  background: #11675a;
-  border-radius: 10px;
-  padding: 0 7px;
-  font-size: 27px;
 }
 .subtitle {
   border-left: 1px solid var(--line);
   padding-left: 16px;
-  color: #647872;
+  color: var(--muted);
 }
 button,
 input,
@@ -55,8 +50,8 @@ summary {
   color: inherit;
   border-radius: 8px;
   padding: 9px 11px;
-  border: 1px solid #cdd9d5;
-  background: white;
+  border: 1px solid #d9cbbc;
+  background: var(--surface);
   cursor: pointer;
 }
 button {
@@ -65,7 +60,7 @@ button {
 button:hover,
 summary:hover,
 tr:hover {
-  background: #ecf5f0;
+  background: var(--sand);
 }
 button:disabled {
   opacity: 0.5;
@@ -82,7 +77,7 @@ main {
   margin: auto;
 }
 aside {
-  background: white;
+  background: var(--surface);
   border-right: 1px solid var(--line);
   padding: 24px;
   min-height: calc(100vh - 64px);
@@ -102,7 +97,7 @@ form h2:not(:first-child) {
 label,
 summary {
   display: block;
-  color: #526960;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   margin: 12px 0;
@@ -117,7 +112,7 @@ input {
   width: 100%;
   font-size: 13px;
   font-weight: 500;
-  color: #183c39;
+  color: var(--ink);
   margin-top: 5px;
 }
 input {
@@ -136,12 +131,12 @@ input {
   margin: 7px 0;
 }
 input[type="checkbox"] {
-  accent-color: var(--green);
+  accent-color: var(--accent);
   margin: 0;
   cursor: pointer;
 }
 #run {
-  background: var(--green);
+  background: var(--accent);
   color: white;
   width: 100%;
   padding: 12px;
@@ -151,7 +146,7 @@ input[type="checkbox"] {
 #status,
 p,
 .caption {
-  color: #58716a;
+  color: var(--muted);
   font-size: 12px;
 }
 section {
@@ -166,7 +161,7 @@ section {
 }
 small {
   font-size: 11px;
-  color: #51796f;
+  color: var(--muted);
   font-weight: 650;
   letter-spacing: 1.1px;
 }
@@ -182,9 +177,9 @@ h1 {
   position: relative;
   overflow: hidden;
   border-radius: 14px;
-  background: #d8e7ec;
+  background: #ece7df;
   height: clamp(390px, 51vh, 680px);
-  border: 1px solid #ccdbdc;
+  border: 1px solid var(--line);
 }
 svg {
   width: 100%;
@@ -199,7 +194,7 @@ path {
   fill-rule: evenodd;
 }
 path:hover {
-  stroke: #183d39;
+  stroke: var(--ink);
   stroke-width: 2;
   cursor: pointer;
 }
@@ -207,9 +202,9 @@ path:hover {
 #legend,
 #tip {
   position: absolute;
-  background: white;
+  background: var(--surface);
   border-radius: 9px;
-  box-shadow: 0 2px 12px #11383220;
+  box-shadow: 0 2px 12px #27232120;
 }
 #zoom {
   right: 14px;
@@ -264,7 +259,7 @@ a {
 table {
   width: 100%;
   border-collapse: collapse;
-  background: white;
+  background: var(--surface);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -277,7 +272,7 @@ th {
 }
 th {
   font-weight: 500;
-  background: #eef2ef;
+  background: var(--sand);
   font-size: 12px;
 }
 td:first-child,
@@ -291,7 +286,7 @@ td button {
 }
 td span {
   display: inline-block;
-  background: #40a38c;
+  background: var(--gold);
   height: 7px;
   border-radius: 8px;
   margin-right: 8px;
@@ -300,8 +295,8 @@ td span {
   cursor: pointer;
 }
 .active {
-  background: #d9efe6;
-  color: #095849;
+  background: #f3e4d8;
+  color: var(--accent-hover);
   font-weight: 600;
 }
 p {
@@ -317,7 +312,7 @@ dialog p {
   font-size: 14px;
 }
 dialog::backdrop {
-  background: #102b2866;
+  background: #27232166;
 }
 #close {
   float: right;
@@ -329,14 +324,14 @@ dialog::backdrop {
 #prepare {
   width: 100%;
   font-weight: 600;
-  color: var(--green);
-  background: #edf6f1;
-  border-color: #c4ded4;
+  color: var(--accent);
+  background: var(--sand);
+  border-color: #decab8;
 }
 #picker {
   width: 540px;
   max-width: 95vw;
-  color: #193938;
+  color: var(--ink);
 }
 #picker h2 {
   margin-top: 4px;
@@ -378,10 +373,10 @@ dialog::backdrop {
 }
 #matches button:before {
   content: "+ ";
-  color: var(--green);
+  color: var(--accent);
 }
 #matches button[aria-pressed="true"] {
-  background: #dbf2e6;
+  background: #f3e4d8;
 }
 #matches button[aria-pressed="true"]:before {
   content: "✓ ";
@@ -397,38 +392,30 @@ dialog::backdrop {
   font-weight: 600;
 }
 #prepare {
-  background: var(--green);
+  background: var(--accent);
   color: white;
 }
 header {
   flex-wrap: wrap;
   padding: 14px 2%;
 }
-header b,
 h1 {
-  font-family: Georgia, serif;
-  font-weight: 500;
-}
-header b {
-  font-size: 25px;
-}
-.brand {
-  font-family: system-ui;
-  background: #a6462a;
-  border-radius: 5px;
+  font-weight: 650;
 }
 h1 {
-  font-size: clamp(28px, 2.7vw, 42px);
-  line-height: 1.13;
+  font-size: clamp(31px, 4vw, 58px);
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+  text-wrap: balance;
   margin: 8px 0 12px;
 }
 #location {
   text-transform: uppercase;
-  color: #91432b;
+  color: var(--accent);
 }
 #answer {
   font-size: 17px;
-  color: #254c45;
+  color: var(--muted);
   margin-bottom: 19px;
 }
 #options {
@@ -441,9 +428,9 @@ h1 {
 }
 #options [aria-pressed="true"],
 #lock:not(:disabled) {
-  background: var(--green);
+  background: var(--accent);
   color: white;
-  border-color: var(--green);
+  border-color: var(--accent);
 }
 .intro {
   flex-wrap: wrap;
@@ -453,21 +440,21 @@ h1 {
 }
 #metrics {
   font-size: 13px;
-  color: #49635f;
+  color: var(--muted);
   margin: 12px 0;
 }
 #contrast {
   margin: 0 0 12px;
 }
 #contrast summary {
-  color: var(--green);
+  color: var(--accent);
   width: fit-content;
   padding: 0;
   border: 0;
   background: none;
 }
 #contrast[open] {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 0 15px 12px;
   border-radius: 10px;
@@ -479,11 +466,11 @@ h1 {
   position: absolute;
   top: 12px;
   left: 12px;
-  background: white;
+  background: var(--surface);
   border-radius: 9px;
   padding: 15px;
   width: min(290px, 74%);
-  box-shadow: 0 4px 18px #173c3922;
+  box-shadow: 0 4px 18px #27232122;
 }
 #hideDetail {
   float: right;
@@ -513,14 +500,14 @@ form {
 .inputs > label,
 .pair label {
   font-size: 14px;
-  color: #193938;
+  color: var(--ink);
 }
 .inputs > label:first-child {
   margin-top: 6px;
 }
 .submit {
   padding: 8px 22px 12px;
-  background: white;
+  background: var(--surface);
   border-top: 1px solid var(--line);
 }
 #run {
@@ -541,30 +528,30 @@ nav,
 }
 nav {
   margin-left: 3%;
-  background: #f1f4ef;
-  border-radius: 10px;
+  background: var(--sand);
+  border-radius: 999px;
   padding: 4px;
 }
 nav a {
   padding: 6px 20px;
   text-decoration: none;
   font-weight: 600;
-  border-radius: 7px;
-  color: #47635e;
+  border-radius: 999px;
+  color: var(--muted);
 }
 nav a[aria-current="page"] {
   color: #fff;
-  background: #176859;
+  background: var(--accent);
 }
 #steps {
   justify-content: center;
   padding: 10px 0;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 #steps button {
   border: 0;
-  color: #49635f;
+  color: var(--muted);
   padding: 7px 17px;
 }
 #steps button:disabled {
@@ -576,15 +563,15 @@ nav a[aria-current="page"] {
   border-radius: 50%;
   width: 24px;
   height: 24px;
-  background: #ecf1ef;
+  background: var(--sand);
   margin-right: 5px;
 }
 #steps [aria-current="step"] {
-  background: #e3f1eb;
-  color: #12574c;
+  background: #f3e4d8;
+  color: var(--accent-hover);
 }
 #steps [aria-current="step"] span {
-  background: var(--green);
+  background: var(--accent);
   color: white;
 }
 main {
@@ -624,27 +611,27 @@ main {
   font-size: 13px;
 }
 #bars > div > div {
-  background: #e5ebe7;
+  background: var(--sand);
   border-radius: 10px;
   overflow: hidden;
 }
 #bars span {
   display: block;
   height: 9px;
-  background: #93c2b7;
+  background: var(--gold);
   border-radius: 10px;
 }
 #bars .emphasis span {
-  background: #146657;
+  background: var(--accent);
 }
 .emphasis {
-  color: var(--green);
+  color: var(--accent);
   font-weight: 700;
 }
 #launch a {
   display: inline-block;
   padding: 13px 20px;
-  background: #a6462a;
+  background: var(--accent);
   color: white;
   border-radius: 8px;
   text-decoration: none;
@@ -652,7 +639,7 @@ main {
   margin-top: 12px;
 }
 #launch a:hover {
-  background: #893820;
+  background: var(--accent-hover);
 }
 #launch p {
   font-size: 14px;
@@ -683,16 +670,16 @@ aside {
   font-size: 16px;
 }
 #controls h2 {
-  font:
-    27px/1.14 Georgia,
-    serif;
+  font-size: 27px;
+  line-height: 1.14;
+  font-weight: 650;
   margin: 7px 0;
 }
 .inputs {
   padding: 22px 24px;
 }
 .inputs small {
-  color: #91432b;
+  color: var(--accent);
 }
 .inputs p,
 .inputs label {
@@ -700,7 +687,7 @@ aside {
   line-height: 1.48;
 }
 .inputs label {
-  color: #193938;
+  color: var(--ink);
 }
 .inputs h3,
 #bars h3 {
@@ -715,7 +702,7 @@ aside {
   grid-template-columns: 1fr 64px 46px;
   text-align: center;
   padding: 6px 0;
-  border-bottom: 1px solid #edf1ef;
+  border-bottom: 1px solid var(--sand);
   margin: 0;
 }
 #counties div:first-child {
@@ -764,7 +751,7 @@ legend {
 }
 #status:not(:empty) {
   flex-basis: 100%;
-  color: #984325;
+  color: var(--accent);
 }
 .workspace h1 {
   font-size: clamp(25px, 2.2vw, 34px);
@@ -780,7 +767,7 @@ legend {
   margin-bottom: 12px;
 }
 #goal {
-  border-left: 3px solid #8fbcac;
+  border-left: 3px solid var(--gold);
   padding-left: 10px;
 }
 #canvas {
@@ -816,13 +803,6 @@ legend {
 @media (max-width: 760px) {
   header {
     padding: 10px 14px;
-  }
-  header b {
-    font-size: 20px;
-  }
-  .brand {
-    font-size: 20px;
-    padding: 0 5px;
   }
   header button {
     font-size: 12px;
@@ -873,6 +853,9 @@ legend {
   #launch a {
     margin: 2px 0 8px;
     padding: 9px 14px;
+  }
+  .example h1 {
+    font-size: clamp(29px, 6vw, 42px);
   }
   .example #map {
     height: clamp(310px, 44dvh, 490px);
@@ -968,7 +951,7 @@ legend {
     order: -2;
     z-index: 3;
     padding: 8px 12px;
-    background: #f7f8f5;
+    background: var(--paper);
   }
   .workspace:has(#tables[hidden]) .caption span {
     display: none;
@@ -985,18 +968,11 @@ legend {
   #help {
     margin-left: 0;
   }
-  header b {
-    flex: 1 1 55%;
-  }
   nav {
     margin-left: 0;
   }
   header button {
     margin-right: 5px;
-  }
-  header:after {
-    content: "";
-    flex: 1 1 30%;
   }
 }
 @media (max-height: 575px) {
@@ -1055,8 +1031,8 @@ form .inputs h2 {
 }
 #roadBox {
   padding: 10px 20px;
-  background: #e6f3ed;
-  color: #175447;
+  background: #f3e4d8;
+  color: var(--accent-hover);
   font-size: 13px;
   font-weight: 550;
 }
@@ -1064,7 +1040,7 @@ form .inputs h2 {
   width: 100%;
   height: 7px;
   display: block;
-  accent-color: var(--green);
+  accent-color: var(--accent);
   margin: 5px 0;
 }
 #roadBox button {
@@ -1087,4 +1063,35 @@ form .inputs h2 {
   .workspace:has(#status:not(:empty)) #roadBox {
     position: static;
   }
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 8px;
+}
+.brand img {
+  display: block;
+  width: clamp(168px, 21vw, 248px);
+  height: auto;
+}
+:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 3px;
+}
+#run:hover:not(:disabled),
+#prepare:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.example .visual {
+  padding: clamp(10px, 1.5vw, 20px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.example .visual #map {
+  border-radius: 11px;
+}
+#metrics {
+  font-variant-numeric: tabular-nums;
 }

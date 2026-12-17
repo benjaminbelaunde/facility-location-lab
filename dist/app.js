@@ -1311,7 +1311,7 @@ function position() {
       [cx, cy + (nearby ? scale * 33 : 0)] +
       ") scale(" +
       scale +
-      ')" text-anchor="middle" font-size="11" font-weight="600" stroke="white" stroke-width="3" paint-order="stroke" fill="#344749">' +
+      ')" text-anchor="middle" font-size="11" font-weight="600" stroke="white" stroke-width="3" paint-order="stroke" fill="#413630">' +
       name +
       "</text>"
     );
@@ -1325,8 +1325,8 @@ function position() {
         project(t.x, t.y) +
         ") scale(" +
         scale +
-        ')"><circle r="13" fill="#153e3a" stroke="' +
-        (locks.includes(j) ? "#ffdb77" : "white") +
+        ')"><circle r="13" fill="#59473c" stroke="' +
+        (locks.includes(j) ? "#f0c777" : "white") +
         '" stroke-width="3"/><text fill="white" text-anchor="middle" y="4" font-weight="700" font-size="12">' +
         (index < 0 ? "+" : index + 1) +
         "</text></g>"

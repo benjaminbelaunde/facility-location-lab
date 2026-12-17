@@ -1,5 +1,7 @@
 # Facility Location Lab
 
+<img src="dist/facility-location-lab-logo.webp" alt="Facility Location Lab logo" width="360" />
+
 Compare facility locations, travel distances, and service coverage.
 
 [Open the Bay Area example](https://facility-location-lab.vercel.app/). Choose **2 hubs** and **3 hubs** in the Intro to see which tracts each hub serves. At 50 km by road, modeled coverage rises from 85.9% to 91.7%. Open **Compare distance methods** to see which sites change when straight-line distance guides the selection and how both layouts perform on roads.
