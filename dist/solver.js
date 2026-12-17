@@ -8,6 +8,33 @@ function greatCircle(a, b) {
       Math.sin(((a.x - b.x) * rad) / 2) ** 2;
   return 12742.0176 * Math.asin(Math.sqrt(Math.min(1, h)));
 }
+function demandProfile(tracts, config) {
+  const { weights, ageBands, incomeBands } = config;
+  const size = tracts.length;
+  const value = (t, key) =>
+    key === "bands" ? ageBands.reduce((n, b) => n + t.bands[b], 0) : t[key];
+  const demand = tracts
+    .map((_, i) => i)
+    .filter(
+      (i) =>
+        config.area.includes(tracts[i].county) &&
+        (!incomeBands || incomeBands.includes(tracts[i].incomeBand)),
+    );
+  const totals = {};
+  const mass = new Float64Array(size);
+  for (const [key, weight] of Object.entries(weights)) {
+    if (!weight) continue;
+    const total = demand.reduce((sum, i) => sum + value(tracts[i], key), 0);
+    totals[key] = total;
+    if (!total)
+      throw Error("Select counties with positive demand for each weight.");
+    for (const i of demand) mass[i] += (weight * value(tracts[i], key)) / total;
+  }
+  const total = mass.reduce((a, b) => a + b, 0);
+  if (!total || !demand.length)
+    throw Error("Choose a population and at least one demand county.");
+  return { mass, total, demand, totals };
+}
 function solve(tracts, roads, config) {
   const {
     metric,
@@ -20,23 +47,10 @@ function solve(tracts, roads, config) {
     weights,
   } = config;
   const size = tracts.length;
-  const demand = tracts
-    .map((_, i) => i)
-    .filter((i) => config.area.includes(tracts[i].county));
+  const { mass, total, demand } = demandProfile(tracts, config);
   const candidates = tracts
     .map((_, i) => i)
     .filter((i) => tracts[i].site && config.sites.includes(tracts[i].county));
-  const mass = new Float64Array(size);
-  for (const [key, weight] of Object.entries(weights)) {
-    if (!weight) continue;
-    const total = demand.reduce((sum, i) => sum + tracts[i][key], 0);
-    if (!total)
-      throw Error("Select counties with positive demand for each weight.");
-    for (const i of demand) mass[i] += (weight * tracts[i][key]) / total;
-  }
-  const total = mass.reduce((a, b) => a + b, 0);
-  if (!total || !demand.length)
-    throw Error("Choose a population and at least one demand county.");
   if (
     count < locks.length ||
     count > candidates.length ||
@@ -46,10 +60,15 @@ function solve(tracts, roads, config) {
       "Check the facility count, locked sites and eligible counties.",
     );
   const scale = metric === "min" ? 60 / speed : 1;
+  const roadDistance = roads?.cells
+    ? (i, j) =>
+        roads.cells[roads.origins[i] * roads.width + roads.destinations[j]]
+    : (i, j) => roads[i * size + j];
+  const trip = (j, i) => (inbound ? roadDistance(i, j) : roadDistance(j, i));
   const distance = (j, i) =>
     (config.method === "direct"
       ? greatCircle(tracts[i], tracts[j])
-      : roads[inbound ? i * size + j : j * size + i]) * scale;
+      : trip(j, i)) * scale;
   const costs = new Map();
   let maximum = 0;
   for (const j of candidates) {
@@ -88,8 +107,7 @@ function solve(tracts, roads, config) {
       sum = 0;
     for (const i of demand) {
       let d = Infinity;
-      for (const j of chosen)
-        d = Math.min(d, roads[inbound ? i * size + j : j * size + i] * scale);
+      for (const j of chosen) d = Math.min(d, trip(j, i) * scale);
       if (d <= threshold) covered += mass[i];
       if (isFinite(d)) {
         reached += mass[i];
@@ -152,7 +170,7 @@ function solve(tracts, roads, config) {
   return layouts;
 }
 if (typeof module !== "undefined") module.exports = solve;
-else {
+else if (typeof document === "undefined") {
   let data, matrix;
   onmessage = ({ data: message }) => {
     if (message.tracts) {

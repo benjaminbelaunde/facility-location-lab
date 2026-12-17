@@ -95,9 +95,7 @@ function selection() {
   const ids = [...chosenCounties],
     pack = packageFor(ids);
   const count = ids.reduce((sum, id) => sum + catalog[id].count, 0);
-  const bytes = pack
-    ? packages[pack].size
-    : ids.reduce((sum, id) => sum + catalog[id].size, 0);
+  const bytes = ids.reduce((sum, id) => sum + catalog[id].size, 0);
   el("picked").replaceChildren(
     ...ids.map((id) => {
       const b = document.createElement("button");
@@ -118,76 +116,60 @@ function selection() {
         ? count.toLocaleString() +
           " tracts · " +
           (bytes / 1000000).toFixed(2) +
-          " MB · " +
+          " MB estimated geography · " +
           (pack ? "Road and straight-line" : "Straight-line only")
         : "Select one or more counties.";
 }
-el("browse").onclick = async () => {
-  el("picker").showModal();
-  try {
-    if (!catalog) {
-      catalog = await (await resource("us/catalog.json")).json();
-      for (const state of [
-        ...new Set(Object.values(catalog).map((c) => c.state)),
-      ].sort())
-        el("state").add(new Option(state, state));
+if (typeof document !== "undefined") {
+  el("browse").onclick = async () => {
+    el("picker").showModal();
+    try {
+      if (!catalog) {
+        catalog = await (await resource("us/catalog.json")).json();
+        for (const state of [
+          ...new Set(Object.values(catalog).map((c) => c.state)),
+        ].sort())
+          el("state").add(new Option(state, state));
+      }
+      chosenCounties = new Set(region === "custom" ? currentIds : []);
+      selection();
+      search();
+      el("query").focus();
+    } catch (error) {
+      el("matches").textContent =
+        "Could not load the county list. Close and retry.";
     }
-    chosenCounties = new Set(region === "custom" ? currentIds : []);
+  };
+  el("query").oninput = () => {
+    if (catalog) search();
+  };
+  el("state").onchange = () => {
+    if (catalog) search();
+  };
+  el("dismiss").onclick = () => el("picker").close();
+  el("clear").onclick = () => {
+    chosenCounties.clear();
     selection();
     search();
-    el("query").focus();
-  } catch (error) {
-    el("matches").textContent =
-      "Could not load the county list. Close and retry.";
-  }
-};
-el("query").oninput = () => {
-  if (catalog) search();
-};
-el("state").onchange = () => {
-  if (catalog) search();
-};
-el("dismiss").onclick = () => el("picker").close();
-el("clear").onclick = () => {
-  chosenCounties.clear();
-  selection();
-  search();
-};
-el("prepare").onclick = () => {
-  currentIds = [...chosenCounties].sort();
-  el("custom").hidden = false;
-  el("custom").textContent =
-    currentIds.length === 1
-      ? countyName(currentIds[0])
-      : currentIds.length + " selected counties";
-  el("region").value = "custom";
-  el("picker").close();
-  load();
-};
+  };
+  el("prepare").onclick = () => {
+    currentIds = [...chosenCounties].sort();
+    el("custom").hidden = false;
+    el("custom").textContent =
+      currentIds.length === 1
+        ? countyName(currentIds[0])
+        : currentIds.length + " selected counties";
+    el("region").value = "custom";
+    el("picker").close();
+    load();
+  };
+}
 async function regionalData(region, signal) {
   const ids = region === "custom" ? currentIds : packages[region].ids;
   const pack = packageFor(ids);
   if (pack) {
-    const [meta, binary] = await Promise.all([
-      resource(pack + ".json", signal),
-      resource(pack + ".bin", signal),
-    ]);
-    const all = await meta.json();
-    const matrix = new Float32Array(await binary.arrayBuffer());
-    if (matrix.length !== all.length ** 2)
-      throw Error("Incomplete road matrix.");
-    const indexes = all
-      .map((_, i) => i)
-      .filter((i) => ids.includes(all[i].id.slice(0, 5)));
-    const rows = indexes.map((i) => all[i]);
-    if (rows.length === all.length) return { rows, roads: matrix, pack };
-    const roads = new Float32Array(rows.length ** 2);
-    indexes.forEach((i, a) =>
-      indexes.forEach(
-        (j, b) => (roads[a * rows.length + b] = matrix[i * all.length + j]),
-      ),
-    );
-    return { rows, roads, pack };
+    const all = await (await resource(pack + ".json", signal)).json();
+    return { rows: all.filter((t) => ids.includes(t.id.slice(0, 5))), pack };
   }
   const rows = [];
   for (const id of ids) {
@@ -229,3 +211,112 @@ function fitRegion(rows) {
   }
   return [west, south, east, north];
 }
+
+async function demographics(rows, signal) {
+  const states = [...new Set(rows.map((t) => t.id.slice(0, 2)))];
+  for (const state of states) {
+    const data = await (
+      await resource("demographics/" + state + ".json", signal)
+    ).json();
+    for (const t of rows)
+      if (t.id.startsWith(state)) {
+        const [income, ...bands] = data[t.id];
+        t.income = income;
+        t.incomeBand =
+          income === null
+            ? 4
+            : income < 50000
+              ? 0
+              : income < 100000
+                ? 1
+                : income < 150000
+                  ? 2
+                  : 3;
+        t.bands = bands;
+      }
+  }
+}
+// Endpoints determine the necessary blocks. Paths can cross other counties.
+function roadPlan(rows, pack, cfg) {
+  if (!pack) return null;
+  const groups = new Map();
+  rows.forEach((t, i) => {
+    const id = t.id.slice(0, 5);
+    if (!groups.has(id))
+      groups.set(id, {
+        county: t.county,
+        indices: [],
+        site: false,
+        demand: false,
+      });
+    const g = groups.get(id);
+    g.indices.push(i);
+    if (cfg.sites.includes(t.county) && t.site) g.site = true;
+    if (
+      cfg.area.includes(t.county) &&
+      (!cfg.incomeBands || cfg.incomeBands.includes(t.incomeBand))
+    )
+      g.demand = true;
+  });
+  const blocks = [];
+  let bytes = 0;
+  for (const [a, from] of groups)
+    for (const [b, to] of groups) {
+      if (!(cfg.inbound ? from.demand && to.site : from.site && to.demand))
+        continue;
+      blocks.push({
+        path: "roads/" + a + "-" + b + ".bin",
+        from: from.indices,
+        to: to.indices,
+      });
+      bytes += 4 * from.indices.length * to.indices.length;
+    }
+  const full =
+    groups.size === packages[pack].ids.length && bytes === 4 * rows.length ** 2;
+  return { bytes, blocks, full, pack, size: rows.length };
+}
+async function roadsFor(plan, signal, read = resource) {
+  async function binary(path, length) {
+    const data = new Float32Array(
+      await (await read(path, signal)).arrayBuffer(),
+    );
+    if (data.length !== length) throw Error("Incomplete road data.");
+    return data;
+  }
+  const { full, size, pack, blocks } = plan;
+  if (full) return binary(pack + ".bin", size * size);
+  // Only allocate the rectangular origin/destination subset for partial regions.
+  function indices(axis) {
+    const unique = new Set(blocks.flatMap((block) => block[axis]));
+    const lookup = new Int32Array(size).fill(-1);
+    let i = 0;
+    for (const j of unique) lookup[j] = i++;
+    return { lookup, count: i };
+  }
+  const fromIndex = indices("from"),
+    toIndex = indices("to");
+  const width = toIndex.count;
+  const matrix = {
+    cells: new Float32Array(fromIndex.count * width),
+    width,
+    origins: fromIndex.lookup,
+    destinations: toIndex.lookup,
+  };
+
+  let next = 0;
+  async function fill() {
+    while (next < blocks.length) {
+      const { path, from, to } = blocks[next++];
+      const data = await binary(path, from.length * to.length);
+      let k = 0;
+      for (const i of from)
+        for (const j of to)
+          matrix.cells[matrix.origins[i] * width + matrix.destinations[j]] =
+            data[k++];
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, fill));
+  return matrix;
+}
+
+if (typeof module !== "undefined") module.exports = { roadPlan, roadsFor };

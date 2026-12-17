@@ -105,18 +105,6 @@ function lockList() {
     )
     .join(" ");
 }
-function dirty() {
-  $("detail").hidden = true;
-  $("save").disabled = true;
-  $("contrast").hidden = true;
-  $("status").textContent =
-    "Settings changed. Compare to update the map and results.";
-  $("summary").textContent =
-    countiesFor("a").length +
-    " demand counties · " +
-    countiesFor("s").length +
-    " site counties";
-}
 function toggle(i) {
   if (!tracts[i].site || !ready) return;
   if (locks.includes(i)) locks = locks.filter((j) => j !== i);
@@ -133,32 +121,87 @@ function toggle(i) {
   preferredCount = +$("count").value;
   lockList();
   dirty();
-  draw();
 }
 $("locks").onclick = (e) => {
   if (e.target.dataset.remove) toggle(+e.target.dataset.remove);
 };
-$("settings").onchange = (e) => {
-  if (e.target.id === "count") preferredCount = +$("count").value || 3;
-  if (e.target.id === "region") return load();
-  if (e.target.id === "preset") preset();
-  $("mix").hidden = $("population").value !== "mix";
-  $("speedLabel").hidden = $("metric").value !== "min";
-  $("speed").disabled = $("speedLabel").hidden;
-  if (e.target.id === "population" && $("mix").hidden) {
-    for (const key of Object.keys(labels))
-      $("w" + key).value = Math.max(0, Math.min(1000, +$("w" + key).value));
+const example = !new URLSearchParams(location.search).has("lab");
+let step = 1,
+  preview = false,
+  profile,
+  furthest = 1,
+  valid = false;
+document.body.className = example ? "example" : "workspace";
+$(example ? "introLink" : "labLink").setAttribute("aria-current", "page");
+$("controls").hidden = $("steps").hidden = example;
+$("launch").hidden = !example;
+const ageNames = ["Under 20", "20–39", "40–59", "60–74", "75+"];
+const incomeNames = [
+  "Under $50k",
+  "$50k to <$100k",
+  "$100k to <$150k",
+  "$150k or more",
+  "Unknown",
+];
+function filters(id, names) {
+  names.forEach((name, i) => {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = i;
+    box.checked = true;
+    label.append(box, name);
+    $(id).append(label);
+  });
+}
+filters("ages", ageNames);
+filters("income", incomeNames);
+const checked = (id) =>
+  Array.from($(id).querySelectorAll("input:checked"), (box) => +box.value);
+function defaults() {
+  preset();
+  $("kind").value = $("preset").value;
+  for (const box of document.querySelectorAll("fieldset input"))
+    box.checked = true;
+  syncAges();
+}
+function syncAges() {
+  const measure = $("population").value;
+  $("ages").hidden = ["homes", "mix"].includes(measure);
+  $("ageHelp").hidden = measure !== "study";
+  if (measure === "bands") return;
+  for (const box of $("ages").querySelectorAll("input")) {
+    box.checked =
+      measure === "older"
+        ? +box.value >= 3
+        : ["study", "young"].includes(measure)
+          ? +box.value === 1
+          : true;
   }
-  $("units").textContent = "(" + $("metric").value + ")";
-  if (ready) dirty();
-};
-function compare(data) {
-  const key = $("population").value;
-  config = {
+}
+function areaName() {
+  const chosen = [...new Set([...config.area, ...config.sites])];
+  if (chosen.length === counties.length)
+    return $("region").selectedOptions[0].text;
+  return chosen.length === 1 ? chosen[0] : chosen.length + " selected counties";
+}
+function settings() {
+  const key = $("population").value,
+    ageBands = checked("ages"),
+    incomeBands = checked("income");
+  let demandLabel =
+    key === "bands"
+      ? "Ages " + ageBands.map((i) => ageNames[i]).join(", ")
+      : $("population").selectedOptions[0].text;
+  if (incomeBands.length !== 5)
+    demandLabel +=
+      " · Tract median income: " +
+      incomeBands.map((i) => incomeNames[i]).join(", ");
+  return {
     region,
-    scenario: $("preset").value,
-    demandLabel: $("population").selectedOptions[0].text,
-    version: "2026.12.2",
+    scenario: $("kind").value,
+    demandLabel,
+    version: "2026.12.3",
     countyIds: region === "custom" ? currentIds : packages[region].ids,
     method: $("method").value,
     area: countiesFor("a"),
@@ -177,103 +220,330 @@ function compare(data) {
           )
         : { [key]: 1 },
     measure: key,
+    ageBands,
+    incomeBands,
   };
-  ready = false;
-  $("contrast").hidden = true;
-  $("options").replaceChildren();
-  $("detail").hidden = true;
-  $("answer").textContent = "";
-  $("title").textContent = "Comparing layouts…";
-  $("settings").inert = true;
-  $("tip").hidden = true;
-  $("run").disabled = $("save").disabled = true;
-  $("status").textContent = "Comparing layouts…";
-  $("results").innerHTML =
-    $("metrics").innerHTML =
-    $("canvas").innerHTML =
-    $("sites").innerHTML =
-    $("legend").innerHTML =
-      "";
-  layouts = null;
-  worker.postMessage(
-    { ...data, config },
-    data?.roads ? [data.roads.buffer] : [],
-  );
 }
+const countLabel = (n, name) =>
+  n.toLocaleString("en-US") + " " + name + (n === 1 ? "" : "s");
+function sizeLabel(plan) {
+  return plan.bytes < 1e6
+    ? Math.ceil(plan.bytes / 1000) + " KB"
+    : (plan.bytes / 1e6).toFixed(1) + " MB";
+}
+function progress() {
+  for (const b of $("steps").children) {
+    b.disabled = !ready || +b.dataset.step > furthest;
+    b.setAttribute("aria-current", +b.dataset.step === step ? "step" : "false");
+  }
+}
+function dirty() {
+  if (!ready || example) return;
+  preview = true;
+  layouts = alternate = null;
+  $("detail").hidden =
+    $("tip").hidden =
+    $("tables").hidden =
+    $("layer").hidden =
+    $("save").disabled =
+      true;
+  $("options").replaceChildren();
+  config = settings();
+  const eligible = tracts.filter(
+    (t) => t.site && config.sites.includes(t.county),
+  ).length;
+  const count = tracts.filter((t) => config.area.includes(t.county)).length;
+  let error =
+    !count || !eligible
+      ? "Choose at least one demand county and one eligible site county."
+      : "";
+  const plan = roadPlan(tracts, activePack, config);
+  const roadInfo = plan
+    ? "Road data · " +
+      sizeLabel(plan) +
+      " for this selection. Downloaded when you run a road comparison."
+    : "Straight-line only. No road package covers this selection.";
+  $("location").textContent =
+    step === 1 ? $("region").selectedOptions[0].text : areaName();
+  $("mapTitle").textContent =
+    step === 1 ? "County selection" : "Demand intensity";
+  $("hint").textContent =
+    step === 1
+      ? "Select a county to include or exclude it"
+      : step === 2
+        ? "Select a tract to inspect demand"
+        : "Select a tract to lock a site";
+  $("metrics").textContent = "";
+  $("liveTotal").textContent = "";
+  profile = null;
+  if (step === 1) {
+    const n = config.area.length;
+    $("title").textContent =
+      n +
+      " demand " +
+      (n === 1 ? "county" : "counties") +
+      " · " +
+      countLabel(eligible, "candidate site");
+    $("answer").textContent =
+      countLabel(count, "tract") + " in the demand area. " + roadInfo;
+  } else {
+    try {
+      if (!config.incomeBands.length)
+        throw Error("Select at least one income category.");
+      if (config.measure === "bands" && !config.ageBands.length)
+        throw Error("Select at least one age group.");
+      if (
+        config.measure === "mix" &&
+        (!Object.values(config.weights).some(Boolean) ||
+          Object.values(config.weights).some((w) => w < 0 || w > 1000))
+      )
+        throw Error(
+          "Use weights from 0 to 1,000 with at least one positive weight.",
+        );
+      profile = demandProfile(tracts, config);
+    } catch (e) {
+      error = e.message;
+    }
+    const total = profile?.totals[config.measure];
+    const description = !profile
+      ? "No matching demand"
+      : (["study", "mix"].includes(config.measure)
+          ? "Weighted demand"
+          : countLabel(
+              total,
+              config.measure === "homes" ? "household" : "resident",
+            )) +
+        " across " +
+        countLabel(profile.demand.length, "tract");
+    $("title").textContent = description;
+    $("liveTotal").textContent = description;
+    $("answer").textContent = config.demandLabel;
+    $("review").textContent = description + " · " + config.demandLabel;
+    $("availability").textContent =
+      config.method === "road"
+        ? roadInfo
+        : plan
+          ? "Straight-line uses no road data. You can compare methods after running."
+          : roadInfo;
+    $("goal").textContent =
+      config.objective === "median"
+        ? "Find sites that minimize average travel to the nearest facility."
+        : "Reach as much demand as possible within the threshold.";
+    if (step === 3) {
+      $("metrics").textContent = $("goal").textContent;
+      if (config.count > eligible || config.count < Math.max(1, locks.length))
+        error =
+          "Choose a facility count that fits your eligible and locked sites.";
+    }
+  }
+  valid = !error;
+  if (!valid) furthest = Math.min(furthest, step);
+  $("status").textContent = error;
+  $("run").disabled = !valid;
+  $("run").textContent = [
+    "",
+    "Next · Define demand →",
+    "Next · Set logistics →",
+    "Compare layouts ↗",
+  ][step];
+  progress();
+  draw();
+}
+function go(n) {
+  if (!ready || (n > step && !valid)) return;
+  if (n === 1 || step === 1) fitCounties(n);
+  step = n;
+  furthest = Math.max(step, furthest);
+  for (const [i, id] of ["geo", "demand", "logistics"].entries())
+    $(id).hidden = i + 1 !== step;
+  $("edit").hidden = step === 1;
+  $("liveTotal").hidden = step !== 2;
+  for (const input of $("logistics").querySelectorAll("input"))
+    input.disabled =
+      step !== 3 || (input.id === "speed" && $("metric").value !== "min");
+  for (const input of $("mix").querySelectorAll("input"))
+    input.disabled = step !== 2 || $("population").value !== "mix";
+  document.querySelector(".inputs").scrollTop = 0;
+  dirty();
+  window.scrollTo(0, 0);
+}
+$("steps").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (b && +b.dataset.step !== step) go(+b.dataset.step);
+};
+$("edit").onclick = () => go(step - 1);
+function setCounties(value, index) {
+  counties.forEach((c, i) => {
+    if (index === undefined || index === i)
+      $("a" + i).checked = $("s" + i).checked = value;
+  });
+  update();
+}
+$("all").onclick = () => setCounties(true);
+$("none").onclick = () => setCounties(false);
+$("resetDemand").onclick = () => {
+  defaults();
+  update();
+};
+function update() {
+  const sites = countiesFor("s");
+  locks = locks.filter((i) => sites.includes(tracts[i].county));
+  lockList();
+  syncAges();
+  $("mix").hidden = $("population").value !== "mix";
+  $("speedLabel").hidden = $("metric").value !== "min";
+  $("speed").disabled = step !== 3 || $("speedLabel").hidden;
+  for (const input of $("mix").querySelectorAll("input"))
+    input.disabled = step !== 2 || $("mix").hidden;
+  $("units").textContent = "(" + $("metric").value + ")";
+  if (step === 1) furthest = 1;
+  dirty();
+}
+$("settings").onchange = (e) => {
+  const id = e.target.id;
+  if (id === "region") return load();
+  if (!ready) return;
+  if (id === "preset") defaults();
+  if ($("ages").contains(e.target)) $("population").value = "bands";
+  if (id === "population" && $("population").value === "bands")
+    for (const input of $("ages").querySelectorAll("input"))
+      input.checked = true;
+  if (id === "kind") {
+    const hospital = $("kind").value === "health";
+    $("direction").value = hospital ? "in" : "out";
+    $("objective").value = hospital ? "coverage" : "median";
+    $("metric").value = hospital ? "min" : "km";
+    $("threshold").value = hospital ? 30 : 50;
+  }
+  if (id === "count") preferredCount = +$("count").value || 3;
+  update();
+};
+$("settings").oninput = (e) => {
+  if (e.target.type === "number" && ready) dirty();
+};
 $("settings").onsubmit = (e) => {
   e.preventDefault();
-  if (ready) {
-    compare();
-    if (window.innerWidth <= 760) $("lab").scrollIntoView();
-  }
+  if (!ready || !valid) return;
+  if (step < 3) go(step + 1);
+  else compare();
 };
+$("compareRoad").onclick = () => compare(true);
 function finish(error) {
   ready = true;
   $("settings").inert = false;
   $("run").disabled = false;
-  $("status").textContent =
-    error ||
-    (config.method === "direct"
-      ? "Great-circle estimates · 2023 Census tracts"
-      : "Directed road distances · 2023 Census tracts");
+  $("status").textContent = error || "";
+  progress();
+}
+async function compare(both = false) {
+  const id = generation;
+  const index = both ? selected : -1;
+  config = settings();
+  ready = false;
+  progress();
+  $("settings").inert = true;
+  $("run").disabled = $("save").disabled = true;
+  $("tables").hidden = $("detail").hidden = $("layer").hidden = true;
+  $("options").replaceChildren();
+  $("answer").textContent = $("metrics").textContent = "";
+  if (both) $("contrast").open = true;
+  $("title").textContent = $("status").textContent = "Comparing layouts…";
+  worker?.terminate();
+  try {
+    const needRoad = both || config.method === "road";
+    const roads = needRoad
+      ? await roadsFor(roadPlan(tracts, activePack, config), download.signal)
+      : null;
+    if (id !== generation) return;
+    worker = new Worker("solver.js");
+    const fail = (error) => {
+      finish();
+      dirty();
+      $("status").textContent = error;
+    };
+    worker.onerror = () => fail("Calculation failed. Please retry.");
+    worker.onmessage = ({ data }) => {
+      if (id !== generation) return;
+      if (data.error) return fail(data.error);
+      finish();
+      layouts = data.layouts;
+      alternate = data.alternate;
+      $("save").disabled = false;
+      show(index < 0 ? layouts.length - 1 : index);
+      if (innerWidth <= 760) $("lab").scrollIntoView();
+    };
+    worker.postMessage(
+      { config, roads, tracts: tracts.map(({ paths, path, ...t }) => t) },
+      roads ? [(roads.cells || roads).buffer] : [],
+    );
+  } catch (e) {
+    finish();
+    dirty();
+    $("status").textContent = e.message + " Retry the comparison.";
+  }
 }
 async function load() {
   const id = ++generation;
   region = $("region").value;
   ready = false;
+  preview = false;
+  step = furthest = 1;
+  progress();
   worker?.terminate();
   locks = [];
   layouts = null;
   download?.abort();
   download = new AbortController();
-  $("contrast").hidden = true;
-  $("availability").textContent = "";
-  $("tip").hidden = true;
-  $("detail").hidden = true;
-  $("options").replaceChildren();
-  $("answer").textContent = "";
-  $("title").textContent = "Preparing region…";
-  $("summary").textContent = "Counties";
-  lockList();
+  $("title").textContent = example
+    ? "Preparing the Bay Area example…"
+    : "Loading geography…";
+  $("status").textContent = "Loading…";
   $("run").disabled = $("save").disabled = true;
-  $("status").textContent = "Loading regional data…";
-  for (const key of [
-    "canvas",
+  $("tables").hidden = $("detail").hidden = $("layer").hidden = true;
+  for (const k of [
+    "answer",
     "metrics",
-    "results",
-    "legend",
-    "sites",
+    "location",
     "counties",
+    "legend",
+    "canvas",
+    "mapTitle",
   ])
-    $(key).innerHTML = "";
-  $("location").textContent = $("region").selectedOptions[0].text.toUpperCase();
+    $(k).replaceChildren();
   try {
-    const { rows, roads, pack } = await regionalData(region, download.signal);
+    const signal = download.signal;
+    const [{ rows, pack }, saved] = await Promise.all([
+      regionalData(region, signal),
+      example ? resource("example.json", signal).then((r) => r.json()) : null,
+    ]);
+    if (!example) await demographics(rows, signal);
     if (id !== generation) return;
     activePack = pack;
-    $("population").options[0].disabled = pack !== "bay";
-    $("method").options[0].disabled = !roads;
-    $("method").value = roads ? "road" : "direct";
-    $("method").disabled = !roads;
-    $("direction").disabled = !roads;
-    const missing = roads
-      ? rows.filter((t, i) => !Number.isFinite(roads[i * rows.length + i]))
-          .length
-      : 0;
-    $("availability").textContent = roads
-      ? "Both methods available." +
-        (missing ? " " + missing + " tracts lack a road match." : "")
-      : "Straight-line only. Road data is unavailable for this selection.";
+    tracts = rows;
     if (region === "custom" || !bounds[region]) {
       bounds[region] = fitRegion(rows);
       cities[region] = [];
     }
-    preset();
-    tracts = rows;
+    geometry();
+    counties = [...new Set(rows.map((t) => t.county))].sort();
+    if (example) {
+      config = saved.config;
+      layouts = saved.layouts;
+      alternate = saved.alternate;
+      for (const row of [...layouts, ...alternate])
+        for (const r of row.records) if (r.d === null) r.d = Infinity;
+      ready = true;
+      $("save").disabled = false;
+      show(layouts.length - 1);
+      return;
+    }
+    $("population").options[0].disabled = pack !== "bay";
+    $("method").value = pack ? "road" : "direct";
+    $("method").disabled = $("direction").disabled = !pack;
+    defaults();
     const capacity = Math.min(10, rows.filter((t) => t.site).length);
     $("count").max = capacity;
     $("count").value = Math.min(capacity, preferredCount);
-    counties = [...new Set(tracts.map((t) => t.county))].sort();
     $("counties").innerHTML =
       "<div>County <span>Demand</span><span>Sites</span></div>" +
       counties
@@ -292,35 +562,16 @@ async function load() {
             '"></div>',
         )
         .join("");
+    finish();
     lockList();
-    dirty();
-    geometry();
-    worker = new Worker("solver.js");
-    worker.onerror = () => {
-      if (id === generation) finish("Worker failed. Reload to retry.");
-    };
-    worker.onmessage = ({ data }) => {
-      if (id !== generation) return;
-      finish(data.error);
-      alternate = data.alternate;
-      if (data.error) {
-        $("title").textContent = data.error;
-        return;
-      }
-      layouts = data.layouts;
-      $("save").disabled = false;
-      show(layouts.length - 1);
-    };
-    compare({ roads, tracts: tracts.map(({ paths, path, ...row }) => row) });
-  } catch (error) {
-    if (id === generation) {
-      $("title").textContent = "Region unavailable";
-      $("status").textContent =
-        error.message + " Choose the region again to retry.";
-    }
+    go(1);
+  } catch (e) {
+    if (id !== generation) return;
+    $("title").textContent = "Region unavailable";
+    $("answer").textContent = "Try another region or reload to retry.";
+    $("status").textContent = e.message;
   }
 }
-
 const ordinal = [
   "",
   "first",
@@ -408,6 +659,20 @@ function renderExperiment(row, index) {
     config.method === "road" ? "Show straight-line layout" : "Show road layout";
 }
 function show(index) {
+  preview = false;
+  $("tables").hidden = $("layer").hidden = false;
+  if (!example) $("status").textContent = "";
+  $("mapTitle").textContent = areaName();
+  $("hint").textContent = example
+    ? "Select a tract for details · Drag to pan"
+    : "Select a tract for details or to lock a site";
+  $("compareRoad").hidden = !activePack || !!alternate;
+  $("liveTotal").textContent = "";
+  if (!example)
+    $("availability").textContent =
+      config.method === "direct"
+        ? "Straight-line distances between tracts."
+        : "Directed road distances from OpenStreetMap.";
   selected = index;
   const row = layouts[index],
     count = row.chosen.length,
@@ -416,9 +681,10 @@ function show(index) {
   const unit = config.metric;
   const limit = config.threshold + " " + unit;
   const subject = config.scenario === "delivery" ? "delivery hub" : noun(1);
-  const population = labels[config.measure];
+  const population = config.measure === "bands" || labels[config.measure];
   const target =
     {
+      bands: "selected residents",
       older: "residents aged 60+",
       young: "residents aged 20–39",
       population: "residents",
@@ -426,7 +692,7 @@ function show(index) {
     }[config.measure] || "modeled demand";
   const quantity = population ? "How many" : "How much";
   $("location").textContent =
-    $("region").selectedOptions[0].text +
+    areaName() +
     " · " +
     (config.objective === "median" ? "P-median" : "Maximum coverage");
   const article = count === 8 ? "an" : "a";
@@ -486,6 +752,30 @@ function show(index) {
       ", " + change + " from " + words[count - 1] + " " + noun(count - 1);
   }
   $("answer").textContent = summary + ".";
+  if (example) {
+    $("location").textContent = "Worked example · Bay Area delivery";
+    $("bars").innerHTML =
+      "<h3>Coverage within " +
+      limit +
+      "</h3>" +
+      layouts
+        .map(
+          (l, i) =>
+            '<div class="' +
+            (i === index ? "emphasis" : "") +
+            '">' +
+            l.chosen.length +
+            " " +
+            noun(l.chosen.length) +
+            '<div><span style="width:' +
+            percent(l.coverage) +
+            '"></span></div>' +
+            percent(l.coverage) +
+            "</div>",
+        )
+        .join("");
+  }
+
   $("options").replaceChildren(
     ...layouts.map((layout, i) => {
       const button = document.createElement("button");
@@ -560,17 +850,24 @@ function show(index) {
 }
 function inspectTract(i) {
   const t = tracts[i],
-    layout = layouts[selected];
-  const record = layout.records.find((r) => r.i === i);
+    layout = layouts?.[selected];
+  if (preview && step === 1) {
+    const k = counties.indexOf(t.county);
+    setCounties(!($("a" + k).checked || $("s" + k).checked), k);
+    return;
+  }
+  const record = layout?.records.find((r) => r.i === i);
   const assigned = record ? layout.chosen.indexOf(record.assigned) : -1;
   $("tip").hidden = true;
   $("detail").hidden = false;
   $("tractName").textContent = t.county + " · Tract " + t.id.slice(5);
-  const trip = !record
-    ? "Outside demand area"
-    : assigned < 0
-      ? "Unreachable"
-      : travel(record.d) + " · " + noun(1) + " " + (assigned + 1);
+  const trip = preview
+    ? tractDemand(i)
+    : !record
+      ? "Outside demand area"
+      : assigned < 0
+        ? "Unreachable"
+        : travel(record.d) + " · " + noun(1) + " " + (assigned + 1);
   $("facts").textContent =
     trip +
     " · " +
@@ -578,6 +875,14 @@ function inspectTract(i) {
     " residents · " +
     t.older.toLocaleString() +
     " aged 60+";
+  if (!example)
+    $("facts").textContent +=
+      " · " +
+      (t.income
+        ? "$" + t.income.toLocaleString("en-US") + " median household income"
+        : "Median income unavailable");
+  $("lock").hidden = example || step !== 3;
+  if ($("lock").hidden) return;
   const locked = locks.includes(i);
   const eligible = t.site && countiesFor("s").includes(t.county);
   $("lock").disabled = !locked && (!eligible || locks.length >= 10);
@@ -613,6 +918,48 @@ function project(x, y) {
     (north - y) * 1000,
   ];
 }
+let regionView, countyEdges, countyLabels;
+function fitCounties(n) {
+  const included = new Set([...countiesFor("a"), ...countiesFor("s")]);
+  if (n === 1 || included.size === counties.length) initial = regionView;
+  else {
+    const [west, south, east, north] = fitRegion(
+      tracts.filter((t) => included.has(t.county)),
+    );
+    const [x, y] = project(west, north),
+      [right, bottom] = project(east, south);
+    const pad = Math.max(right - x, bottom - y) * 0.08;
+    initial = [x - pad, y - pad, right - x + 2 * pad, bottom - y + 2 * pad];
+  }
+  view = initial.slice();
+}
+// Cancel edges shared by tracts in one county, retaining county boundaries.
+function countyGeometry() {
+  const grouped = new Map();
+  for (const t of tracts) {
+    if (!grouped.has(t.county))
+      grouped.set(t.county, { edges: new Set(), x: 0, y: 0, n: 0 });
+    const g = grouped.get(t.county);
+    g.x += t.x;
+    g.y += t.y;
+    g.n++;
+    for (const ring of t.path.split("Z")) {
+      if (!ring) continue;
+      const points = ring.slice(1).split("L");
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1],
+          b = points[i];
+        const edge = a < b ? a + "L" + b : b + "L" + a;
+        if (!g.edges.delete(edge)) g.edges.add(edge);
+      }
+    }
+  }
+  countyEdges = Array.from(
+    grouped.values(),
+    (g) => "M" + Array.from(g.edges).join("M"),
+  ).join("");
+  countyLabels = Array.from(grouped, ([c, g]) => [c, g.x / g.n, g.y / g.n]);
+}
 function geometry() {
   for (const t of tracts) {
     t.path = t.paths
@@ -634,28 +981,36 @@ function geometry() {
   const [w, h] = project(east, south);
   const padding = Math.max(w, h) * 0.035;
   initial = [-padding, -padding, w + 2 * padding, h + 2 * padding];
+  regionView = initial;
   view = initial.slice();
+  if (!example) countyGeometry();
+}
+function tractDemand(i) {
+  if (!profile?.demand.includes(+i)) return "Outside selected demand";
+  return percent(profile.mass[i] / profile.total) + " of demand";
 }
 function draw() {
-  if (!layouts) return;
-  const row = layouts[selected],
-    layer = $("layer").value;
-  const records = new Map(row.records.map((r) => [r.i, r]));
-  const scores = new Float64Array(tracts.length);
-  for (const [k, w] of Object.entries(config.weights)) {
-    const sum = row.records.reduce((s, r) => s + tracts[r.i][k], 0);
-    if (w)
-      for (const r of row.records) scores[r.i] += (tracts[r.i][k] * w) / sum;
-  }
-  const max = Math.max(...scores);
+  if (!layouts && !preview) return;
+  const row = layouts?.[selected],
+    layer = preview ? (step === 1 ? "county" : "demand") : $("layer").value;
+  const records = new Map(row?.records.map((r) => [r.i, r]));
+  const result = preview ? profile : demandProfile(tracts, config);
+  const scores = result?.mass || [];
+  const max = Math.max(0, ...scores);
+  const geoColors = ["#e6e5dc", "#83cbbb", "#f3b776", "#176d61"];
+  const countyColor = (c) =>
+    geoColors[
+      Number(config.area.includes(c)) + 2 * Number(config.sites.includes(c))
+    ];
   const colors = ["#edf5e9", "#bde3cc", "#75c3ac", "#269685", "#09544f"];
   const polygons = tracts.map((t, i) => {
     const r = records.get(i);
     let fill = "#f1f0e8";
-    if (r) {
-      if (layer === "demand")
-        fill = colors[Math.min(4, Math.floor(5 * Math.sqrt(scores[i] / max)))];
-      else if (r.assigned < 0) fill = "#89979a";
+    if (layer === "county") fill = countyColor(t.county);
+    else if (layer === "demand" && scores[i] > 0)
+      fill = colors[Math.min(4, Math.floor(5 * Math.sqrt(scores[i] / max)))];
+    else if (r && layer !== "demand") {
+      if (r.assigned < 0) fill = "#89979a";
       else if (layer === "gaps")
         fill = r.d <= config.threshold ? "#57b6a3" : "#efa368";
       else fill = palette[row.chosen.indexOf(r.assigned)];
@@ -663,25 +1018,40 @@ function draw() {
     return '<path data-i="' + i + '" fill="' + fill + '" d="' + t.path + '"/>';
   });
   const legend =
-    layer === "areas"
-      ? row.chosen.map((_, i) => [palette[i], "Site " + (i + 1)])
-      : layer === "gaps"
-        ? [
-            ["#57b6a3", "Within"],
-            ["#efa368", "Beyond"],
-          ]
-        : [
-            [colors[0], "Lower"],
-            [colors[4], "Higher"],
-          ];
-  if (layer !== "demand") legend.push(["#89979a", "Unreachable"]);
+    layer === "county"
+      ? geoColors.map((c, i) => [
+          c,
+          ["Excluded", "Demand only", "Sites only", "Both"][i],
+        ])
+      : layer === "areas"
+        ? row.chosen.map((_, i) => [palette[i], "Site " + (i + 1)])
+        : layer === "gaps"
+          ? [
+              ["#57b6a3", "Within"],
+              ["#efa368", "Beyond"],
+            ]
+          : [
+              ["#f1f0e8", "No demand"],
+              [colors[0], "Lower"],
+              [colors[1], ""],
+              [colors[2], ""],
+              [colors[3], ""],
+              [colors[4], "Higher"],
+            ];
+  if (layer === "areas" || layer === "gaps")
+    legend.push(["#89979a", "Unreachable"]);
   $("legend").innerHTML = legend
     .map(
       ([color, label]) =>
         '<span><i style="background:' + color + '"></i>' + label + "</span>",
     )
     .join("");
-  $("canvas").innerHTML = polygons.join("") + '<g id="markers"></g>';
+  $("canvas").innerHTML =
+    polygons.join("") +
+    (layer === "county"
+      ? '<path class="boundary" d="' + countyEdges + '"/>'
+      : "") +
+    '<g id="markers"></g>';
   $("canvas").onpointermove = (e) => {
     if (drag) {
       const scale = mapScale();
@@ -699,6 +1069,13 @@ function draw() {
     if (i === undefined) return;
     const t = tracts[i],
       r = records.get(+i);
+    if (preview) {
+      $("tip").textContent =
+        t.county +
+        " · " +
+        (step === 1 ? "Click to toggle county" : tractDemand(i));
+      return;
+    }
     $("tip").textContent =
       t.county +
       " · " +
@@ -723,12 +1100,31 @@ function mapScale() {
   );
 }
 function position() {
-  if (!layouts) return;
+  if (!layouts && !preview) return;
   $("canvas").setAttribute("viewBox", view.join(" "));
   const scale = mapScale(),
-    chosen = layouts[selected].chosen;
-  const names = cities[region].map(([name, x, y]) => {
+    chosen = layouts?.[selected]?.chosen || [];
+  const places = preview && step === 1 ? countyLabels : cities[region];
+  const placed = [];
+  const names = places.map(([name, x, y]) => {
     const [cx, cy] = project(x, y);
+    const margin = (name.length * 3.1 + 2) * scale;
+    const center = view[0] + view[2] / 2;
+    if (
+      Math.abs(cx - center) + margin > (scale * $("canvas").clientWidth) / 2 ||
+      Math.abs(cy - view[1] - view[3] / 2) + 9 * scale >
+        (scale * $("canvas").clientHeight) / 2
+    )
+      return "";
+    if (
+      placed.some(
+        ([px, py, w]) =>
+          Math.abs(px - cx) < (w + name.length) * 3.1 * scale &&
+          Math.abs(py - cy) < 14 * scale,
+      )
+    )
+      return "";
+    placed.push([cx, cy, name.length]);
     const nearby = chosen.some((j) => {
       const [sx, sy] = project(tracts[j].x, tracts[j].y);
       return Math.abs(cx - sx) < scale * 55 && Math.abs(cy - sy) < scale * 21;
@@ -743,21 +1139,23 @@ function position() {
       "</text>"
     );
   });
-  const dots = [...new Set([...chosen, ...locks])].map((j) => {
-    const t = tracts[j],
-      index = chosen.indexOf(j);
-    return (
-      '<g transform="translate(' +
-      project(t.x, t.y) +
-      ") scale(" +
-      scale +
-      ')"><circle r="13" fill="#153e3a" stroke="' +
-      (locks.includes(j) ? "#ffdb77" : "white") +
-      '" stroke-width="3"/><text fill="white" text-anchor="middle" y="4" font-weight="700" font-size="12">' +
-      (index < 0 ? "+" : index + 1) +
-      "</text></g>"
-    );
-  });
+  const dots = [...new Set([...chosen, ...(step === 3 ? locks : [])])].map(
+    (j) => {
+      const t = tracts[j],
+        index = chosen.indexOf(j);
+      return (
+        '<g transform="translate(' +
+        project(t.x, t.y) +
+        ") scale(" +
+        scale +
+        ')"><circle r="13" fill="#153e3a" stroke="' +
+        (locks.includes(j) ? "#ffdb77" : "white") +
+        '" stroke-width="3"/><text fill="white" text-anchor="middle" y="4" font-weight="700" font-size="12">' +
+        (index < 0 ? "+" : index + 1) +
+        "</text></g>"
+      );
+    },
+  );
   $("markers").style.pointerEvents = "none";
   $("markers").innerHTML = names.concat(dots).join("");
 }
@@ -785,7 +1183,7 @@ $("home").onclick = () => {
   }
 };
 $("canvas").onpointerdown = (e) => {
-  if (!layouts) return;
+  if (!layouts && !preview) return;
   moved = false;
   drag = {
     x: e.clientX,
@@ -798,7 +1196,7 @@ $("canvas").onpointerdown = (e) => {
   $("tip").hidden = true;
 };
 $("canvas").onpointerup = () => {
-  const i = drag?.i;
+  const i = ready ? drag?.i : undefined;
   drag = null;
   if (!moved && i !== undefined) inspectTract(+i);
 };
@@ -806,7 +1204,7 @@ $("canvas").onpointercancel = () => (drag = null);
 $("canvas").onpointerleave = () => ($("tip").hidden = true);
 window.onresize = position;
 $("layer").onchange = draw;
-$("edit").onclick = () => $("controls").scrollIntoView();
+
 $("help").onclick = () => $("info").showModal();
 $("close").onclick = () => $("info").close();
 $("save").onclick = () => {

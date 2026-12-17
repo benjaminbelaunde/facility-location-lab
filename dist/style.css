@@ -532,112 +532,519 @@ form {
 #map {
   height: clamp(360px, 49vh, 640px);
 }
-@media (max-width: 980px) {
-  .subtitle {
-    order: 4;
-    flex-basis: 100%;
-    padding: 0;
-    border: none;
-    font-size: 13px;
+nav,
+#steps,
+.bulk {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+nav {
+  margin-left: 3%;
+  background: #f1f4ef;
+  border-radius: 10px;
+  padding: 4px;
+}
+nav a {
+  padding: 6px 20px;
+  text-decoration: none;
+  font-weight: 600;
+  border-radius: 7px;
+  color: #47635e;
+}
+nav a[aria-current="page"] {
+  color: #fff;
+  background: #176859;
+}
+#steps {
+  justify-content: center;
+  padding: 10px 0;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+#steps button {
+  border: 0;
+  color: #49635f;
+  padding: 7px 17px;
+}
+#steps button:disabled {
+  cursor: default;
+}
+#steps span {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  background: #ecf1ef;
+  margin-right: 5px;
+}
+#steps [aria-current="step"] {
+  background: #e3f1eb;
+  color: #12574c;
+}
+#steps [aria-current="step"] span {
+  background: var(--green);
+  color: white;
+}
+main {
+  grid-template-columns: 350px minmax(0, 1fr);
+}
+.example main {
+  display: block;
+  max-width: 1500px;
+}
+.example section {
+  display: grid;
+  grid-template-columns: minmax(310px, 0.85fr) minmax(0, 1.5fr);
+  gap: 22px 4%;
+  padding: clamp(24px, 4vw, 64px) 5%;
+}
+.example #story {
+  align-self: center;
+}
+.example #tables {
+  grid-column: 1/-1;
+}
+.example #map {
+  height: clamp(480px, 64vh, 760px);
+}
+#bars {
+  margin: 22px 0 12px;
+  border-block: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+#bars > div {
+  display: grid;
+  grid-template-columns: 55px auto 50px;
+  gap: 10px;
+  margin: 9px 0;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+#bars > div > div {
+  background: #e5ebe7;
+  border-radius: 10px;
+  overflow: hidden;
+}
+#bars span {
+  display: block;
+  height: 9px;
+  background: #93c2b7;
+  border-radius: 10px;
+}
+#bars .emphasis span {
+  background: #146657;
+}
+.emphasis {
+  color: var(--green);
+  font-weight: 700;
+}
+#launch a {
+  display: inline-block;
+  padding: 13px 20px;
+  background: #a6462a;
+  color: white;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+  margin-top: 12px;
+}
+#launch a:hover {
+  background: #893820;
+}
+#launch p {
+  font-size: 14px;
+}
+#options button {
+  flex: 1;
+  max-width: 125px;
+  white-space: nowrap;
+}
+.intro {
+  margin-bottom: 12px;
+}
+#contrast summary {
+  font-size: 15px;
+}
+#tables,
+.visual,
+aside {
+  min-width: 0;
+}
+#tables {
+  margin-top: 16px;
+}
+#contrast {
+  margin: 0;
+}
+#mapTitle {
+  font-size: 16px;
+}
+#controls h2 {
+  font:
+    27px/1.14 Georgia,
+    serif;
+  margin: 7px 0;
+}
+.inputs {
+  padding: 22px 24px;
+}
+.inputs small {
+  color: #91432b;
+}
+.inputs p,
+.inputs label {
+  font-size: 13px;
+  line-height: 1.48;
+}
+.inputs label {
+  color: #193938;
+}
+.inputs h3,
+#bars h3 {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+.bulk button {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+#counties div {
+  grid-template-columns: 1fr 64px 46px;
+  text-align: center;
+  padding: 6px 0;
+  border-bottom: 1px solid #edf1ef;
+  margin: 0;
+}
+#counties div:first-child {
+  font-weight: 650;
+}
+#counties div {
+  text-align: left;
+}
+#counties span {
+  text-align: center;
+}
+input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  justify-self: center;
+  flex-shrink: 0;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 12px 0;
+  padding: 6px 13px;
+}
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  font-weight: 450;
+}
+legend {
+  font-size: 13px;
+  font-weight: 650;
+}
+.submit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#edit {
+  display: block;
+}
+#run {
+  flex: 1;
+}
+#status:not(:empty) {
+  flex-basis: 100%;
+  color: #984325;
+}
+.workspace h1 {
+  font-size: clamp(25px, 2.2vw, 34px);
+}
+.workspace #answer {
+  font-size: 15px;
+  margin: 6px 0 14px;
+}
+.workspace #map {
+  height: clamp(350px, 53vh, 720px);
+}
+.workspace #story {
+  margin-bottom: 12px;
+}
+#goal {
+  border-left: 3px solid #8fbcac;
+  padding-left: 10px;
+}
+#canvas {
+  touch-action: none;
+}
+#detail {
+  z-index: 2;
+}
+@media (max-width: 970px) {
+  main {
+    grid-template-columns: 295px minmax(0, 1fr);
+  }
+  .inputs {
+    padding: 16px;
+  }
+  .example section {
+    padding: 24px 3%;
+    gap: 18px;
   }
   header {
-    gap: 5px 10px;
+    gap: 6px;
   }
-  main {
-    grid-template-columns: 270px minmax(0, 1fr);
+  nav {
+    margin-left: auto;
+  }
+  nav a {
+    padding: 6px 12px;
+  }
+  #help {
+    margin-left: 0;
   }
 }
 @media (max-width: 760px) {
-  body {
-    padding-bottom: 105px;
-  }
-  main {
-    display: flex;
-    flex-direction: column;
-  }
-  section {
-    order: -1;
-    padding: 18px 14px;
-  }
   header {
-    padding: 12px 14px;
-    gap: 7px;
+    padding: 10px 14px;
   }
   header b {
-    font-size: 21px;
+    font-size: 20px;
+  }
+  .brand {
+    font-size: 20px;
+    padding: 0 5px;
   }
   header button {
     font-size: 12px;
-    padding: 7px;
+    padding: 5px 8px;
   }
-  .brand {
-    display: none;
+  #help {
+    margin-left: auto;
+  }
+  #steps {
+    padding: 6px 0;
+    gap: 0;
+  }
+  #steps button {
+    font-size: 12px;
+    padding: 5px 6px;
+  }
+  #steps span {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+  main,
+  .example section {
+    display: flex;
+    flex-direction: column;
+  }
+  section,
+  .example section {
+    padding: 14px;
+    order: -1;
+    gap: 10px;
+  }
+  #story {
+    width: 100%;
   }
   #answer {
     font-size: 15px;
+    margin: 8px 0 12px;
   }
-  #map {
-    height: clamp(320px, 46dvh, 480px);
+  #metrics {
+    font-size: 12px;
+    margin: 6px 0;
+  }
+  #bars,
+  #launch p {
+    display: none;
+  }
+  #launch a {
+    margin: 2px 0 8px;
+    padding: 9px 14px;
+  }
+  .example #map {
+    height: clamp(310px, 44dvh, 490px);
+  }
+  .workspace #map {
+    height: clamp(230px, 33dvh, 390px);
+  }
+  .workspace h1 {
+    font-size: 21px;
+    margin: 4px 0;
+  }
+  .workspace #answer {
+    font-size: 13px;
+    margin: 4px 0;
+  }
+  .workspace .intro:has(select[hidden]) {
+    display: none;
+  }
+  #mapTitle {
+    font-size: 14px;
+  }
+  .intro {
+    gap: 5px;
+  }
+  .intro select {
+    max-width: 100%;
+    font-size: 14px;
+  }
+  #legend {
+    gap: 4px;
+    left: 6px;
+    bottom: 6px;
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+  #zoom {
+    top: 6px;
+    right: 6px;
+  }
+  #zoom button {
+    padding: 4px 9px;
+  }
+  #detail {
+    padding: 9px;
+    top: 5px;
+    left: 5px;
+  }
+  #detail p {
+    margin: 5px 0;
+  }
+  #canvas {
+    touch-action: pan-y;
+  }
+  .caption a {
+    margin: 0;
+  }
+  .workspace {
+    padding-bottom: 108px;
   }
   form {
     position: static;
     max-height: none;
   }
   .inputs {
-    padding: 15px;
     overflow: visible;
   }
   .submit {
     position: fixed;
     inset: auto 0 0;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 4px 10px;
     z-index: 4;
-    padding: 8px 14px max(10px, env(safe-area-inset-bottom));
-  }
-  #edit {
-    display: block;
-    padding: 12px;
-  }
-  #run {
-    margin: 0;
-  }
-  #status {
-    grid-column: 1/-1;
-  }
-  #options button {
-    padding: 8px 10px;
-  }
-  .intro {
-    gap: 8px;
-  }
-  #metrics {
-    font-size: 12px;
-  }
-  #legend {
-    gap: 6px;
-  }
-  .caption a {
-    margin-left: 0;
-  }
-  #controls {
-    border-block: 1px solid var(--line);
+    padding: 5px 12px max(8px, env(safe-area-inset-bottom));
   }
   input,
   select {
     font-size: 16px;
   }
+  #controls {
+    border-top: 1px solid var(--line);
+  }
+  .workspace:has(#tables[hidden]) .visual {
+    position: sticky;
+    top: 0;
+  }
+  .workspace:has(#tables[hidden]) #lab {
+    display: contents;
+  }
+  .workspace:has(#tables[hidden]) #story {
+    order: -3;
+    padding: 10px 14px 0;
+    margin: 0;
+  }
+  .workspace:has(#tables[hidden]) .visual {
+    order: -2;
+    z-index: 3;
+    padding: 8px 12px;
+    background: #f7f8f5;
+  }
+  .workspace:has(#tables[hidden]) .caption span {
+    display: none;
+  }
+  .workspace:has(#tables[hidden]) .caption {
+    font-size: 10px;
+  }
+  .workspace:has(#tables[hidden]) input,
+  .workspace:has(#tables[hidden]) select {
+    scroll-margin-top: 45dvh;
+  }
 }
-@media (max-width: 430px) {
-  header b {
-    flex-basis: 100%;
-  }
-  .subtitle {
-    order: 0;
-  }
+@media (max-width: 540px) {
   #help {
     margin-left: 0;
+  }
+  header b {
+    flex: 1 1 55%;
+  }
+  nav {
+    margin-left: 0;
+  }
+  header button {
+    margin-right: 5px;
+  }
+  header:after {
+    content: "";
+    flex: 1 1 30%;
+  }
+}
+@media (max-height: 575px) {
+  .workspace:has(#tables[hidden]) .visual {
+    position: static;
+  }
+}
+#bars:empty {
+  display: none;
+}
+.boundary {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+form .inputs h2 {
+  padding-top: 0;
+  border: none;
+}
+@media (min-width: 761px) {
+  form {
+    max-height: calc(100dvh - 136px);
+  }
+  .workspace #lab:has(#tables[hidden]) {
+    align-self: start;
+    position: sticky;
+    top: 0;
+  }
+}
+@media (max-width: 760px) {
+  .workspace:has(#tables[hidden]) #story {
+    padding: 7px 14px;
+  }
+  #detail p {
+    font-size: 11px;
+  }
+}
+#liveTotal {
+  display: none;
+}
+@media (max-width: 760px) {
+  #liveTotal:not(:empty) {
+    display: block;
+    font-size: 13px;
+    margin: 0 0 5px;
+  }
+  .workspace:has(#liveTotal:not([hidden]):not(:empty)) #title {
+    display: none;
   }
 }

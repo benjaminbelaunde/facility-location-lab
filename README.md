@@ -2,9 +2,15 @@
 
 Compare facility locations, travel distances, and service coverage.
 
-[Open the Bay Area example](https://facility-location-lab.vercel.app/). Choose **2 hubs** and **3 hubs** above the map to see which tracts each hub serves. At 50 km by road, modeled coverage rises from 85.9% to 91.7%. Open **Compare distance methods** to see which sites change when straight-line distance guides the selection and how both layouts perform on roads.
+[Open the Bay Area example](https://facility-location-lab.vercel.app/). Choose **2 hubs** and **3 hubs** in the Intro to see which tracts each hub serves. At 50 km by road, modeled coverage rises from 85.9% to 91.7%. Open **Compare distance methods** to see which sites change when straight-line distance guides the selection and how both layouts perform on roads.
 
-Where should facilities go, and how much does the next one improve access? Compare up to ten sites across the United States. Select **Search U.S. cities & counties** and choose up to 4,000 tracts in whole counties. A place search selects the county nearest the Census Gazetteer reference point. Include additional counties for cities that cross boundaries. The browser runs the solver in a Web Worker using packaged road distances. No API key or database service is required.
+[Start a Lab analysis](https://facility-location-lab.vercel.app/?lab). Move back and forth to see how assumptions change the map.
+
+1. **Geography** — Select a region or search for U.S. counties. Click a county to toggle demand and sites together or use the two columns independently.
+2. **Demand** — Choose a scenario. Use **Choose age groups** to combine age bands. Income filters select whole tracts by median household income in 2023 dollars. They cannot determine how many individuals fall into a personal income bracket. The preview and solver use the same demand weights.
+3. **Logistics** — Set a facility limit, travel assumptions and objective. Click a tract to lock a site. Compare layouts, inspect coverage gaps and export JSON.
+
+Compare up to ten sites across the United States. Select **Search U.S. cities & counties** and choose up to 4,000 tracts in whole counties. A place search selects the county nearest the Census Gazetteer reference point. Include additional counties for cities that cross boundaries. The browser runs the solver in a Web Worker using packaged road distances. No API key or database service is required.
 
 ## Run locally
 
@@ -18,7 +24,7 @@ From this directory run `python3 -m http.server 8000 --directory dist` and visit
 ## Reproduce two examples
 
 - **Delivery hubs** — Open the default Bay Area layout. With income-adjusted ages 20–39, outbound roads and all nine counties, the one-, two- and three-site means are 45.07, 28.09 and 23.36 km. Their weighted 90th percentiles are 74.30, 61.34 and 47.02 km.
-- **Hospital access** — Select Hospital access and compare layouts. At 35 km/h a 30-minute threshold corresponds to 17.5 road km. Travel runs from residents aged 60+ to hypothetical facilities. Click an eligible tract and select **Lock this site** for each existing facility, then compare again to see the locked baseline and possible additions. Real hospitals, clinical capacity and traffic are outside this model.
+- **Hospital access** — In the Lab, continue to Demand, choose Hospital access, then proceed to Logistics and compare layouts. At 35 km/h a 30-minute threshold corresponds to 17.5 road km. Travel runs from residents aged 60+ to hypothetical facilities. Click an eligible tract and select **Lock this site** for each existing facility, then compare again to see the locked baseline and possible additions. Real hospitals, clinical capacity and traffic are outside this model.
 
 Choose demand and candidate counties independently. Routes can cross unselected counties. The demand layer shows relative totals per tract. A custom score combines normalized regional shares in proportion to the weights entered. It can mix overlapping groups and has no headcount interpretation. The original study weights ages 20–39 by 0.75 plus half the regional income percentile. The reference population, road snap and selected site are tract-level approximations. Markers identify tracts at interior points.
 
@@ -32,17 +38,23 @@ JSON exports contain the settings, an ordered GEOID array, layouts and assignmen
 
 The planner fetches and locally caches the selected Census files using the browser Cache API. Straight-line distances use the haversine formula, calculated in a worker. Minutes apply one speed to the chosen distance. Straight-line minutes can substantially underestimate driving time.
 
-Selections within one road package automatically load its full directed matrix and subset the rows and columns. Crossing package boundaries switches to straight-line analysis. Both layouts use the same eligible sites within a package. Compare the straight-line choices on the road network to isolate the effect of site selection. The map represents each site by its tract. The Bay Area study used Census reference points snapped to roads, which may differ from the interior points used for straight-line distances.
+The Intro uses saved results and downloads no road matrix. The Lab requests directed road distances only at comparison time. For partial regions it fetches blocks for the selected origin and destination counties, preserving routes that pass through other counties. Full regions use a single matrix. Straight-line runs skip roads until you request the method comparison. Crossing package boundaries switches to straight-line analysis. Both layouts use the same eligible sites within a package. Compare the straight-line choices on the road network to isolate the effect of site selection. The map represents each site by its tract. The Bay Area study used Census reference points snapped to roads, which may differ from the interior points used for straight-line distances.
 
 The national catalog includes 50 states and DC. To regenerate it, run `python3 national.py INPUT_DIRECTORY` with the ACS inputs below, the [2023 place Gazetteer](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_place_national.zip) as atlas-places.zip, and the 2023 cartographic county file cb_2023_us_county_500k.zip as atlas-counties.zip. Place each state tract zip in atlas-us/ named by its two-digit state FIPS code with the .zip extension. The script checks that all populated ACS tracts are represented. Increment the cache version in dist/regions.js when refreshing the inputs.
 
 Denver County and Washington, DC use December 2026 BBBike Denver and WashingtonDC extracts. Run prepare.py with the input directory and denver or dc, respectively, using Denver.osm.pbf or WashingtonDC.osm.pbf. One Denver tract exceeds the road snap limit.
 
+## Rebuilding the Lab assets
+
+Run `python3 build-lab.py atlas-age.dat acsdt5y2023-b19013.dat` using ACS 2019–23 B01001 and B19013 summary tables. State files map each tract GEOID to its median household income (null for missing estimates) and five population counts for under 20, 20–39, 40–59, 60–74 and 75+. Exported age and income filters use zero-based indexes in display order. Join the state data by tract ID before replaying a filtered configuration. Income indexes 0–3 represent intervals starting at $0, $50,000, $100,000 and $150,000. Index 4 covers unknown values.
+
+After updating the road data or solver, run `node build-example.js` to regenerate the Intro and county blocks. Keep the original row order within each county. Change the browser cache version in regions.js when replacing assets.
+
 ## Regional data
 
 The bundled files are ready to run. Each region uses one JSON array of tracts and a little-endian Float32 matrix in km. Entry i × N + j is the directed distance from tract i to tract j. Infinity represents a missing route. Use the same ordering for both files.
 
-- U.S. Census Bureau, [2019–2023 ACS five-year tables](https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/) B01001 and B11001, with B19013 in the Bay Area study. Boundaries use [2023 Census cartographic files](https://www2.census.gov/geo/tiger/GENZ2023/shp/) at 1:500,000. Water-only tracts may have no polygon.
+- U.S. Census Bureau, [2019–2023 ACS five-year tables](https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/) B01001, B11001 and B19013. Boundaries use [2023 Census cartographic files](https://www2.census.gov/geo/tiger/GENZ2023/shp/) at 1:500,000. Water-only tracts may have no polygon.
 - Road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The road matrices are distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Original code and documentation use the [MIT License](LICENSE).
 - Bay Area uses the November 21, 2026 Northern California Geofabrik study graph and the original 1,737 candidates. The package preserves the study's candidate restrictions even for alternative populations.
 - Portland–Vancouver uses the December 12, 2026 [BBBike Portland extract](https://download.bbbike.org/osm/bbbike/Portland/). A 3 km snap limit leaves 71 of 533 tracts unmatched across Clackamas, Multnomah, Washington and Clark. These gaps reduce modeled coverage. They do not establish actual lack of access. The road model uses simplified driving permissions and one-way rules.

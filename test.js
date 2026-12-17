@@ -173,3 +173,100 @@ for (const [id, entry] of Object.entries(catalog)) {
     ),
   );
 }
+
+// Census filters preserve totals and align with the original age groups.
+for (const id of Object.keys(catalog)) {
+  const state = require("./dist/demographics/" + id.slice(0, 2) + ".json");
+  for (const [key, x, y, total, older, young] of require(
+    "./dist/us/" + id + ".json",
+  )) {
+    const [income, ...bands] = state[key];
+    assert(income === null || income > 0);
+    assert.equal(
+      bands.reduce((a, b) => a + b, 0),
+      total,
+    );
+    assert.equal(bands[1], young);
+    assert.equal(bands[3] + bands[4], older);
+  }
+}
+const filtered = solve(
+  pair.map((t, i) => ({ ...t, bands: [1, i + 1], incomeBand: i })),
+  null,
+  {
+    ...example,
+    locks: [],
+    weights: { bands: 1 },
+    ageBands: [1],
+    incomeBands: [1],
+  },
+)[0];
+assert.deepEqual(filtered.chosen, [1]);
+assert.deepEqual(
+  filtered.records.map((r) => r.i),
+  [1],
+);
+const { roadPlan, roadsFor } = require("./dist/regions.js");
+async function checkBlocks() {
+  const read = async (path) => ({
+    arrayBuffer: async () =>
+      Uint8Array.from(fs.readFileSync("dist/" + path)).buffer,
+  });
+  for (const pack of ["bay", "portland"]) {
+    const rows = require("./dist/" + pack + ".json");
+    const names = [...new Set(rows.map((t) => t.county))];
+    const matrix = new Float32Array(
+      await (await read(pack + ".bin")).arrayBuffer(),
+    );
+    if (pack === "bay") {
+      const demo = require("./dist/example.json");
+      for (const method of ["road", "direct"]) {
+        const saved = method === "road" ? demo.layouts : demo.alternate;
+        assert.deepEqual(
+          JSON.parse(
+            JSON.stringify(solve(rows, matrix, { ...demo.config, method })),
+          ),
+          saved,
+        );
+      }
+    }
+    for (const county of names) {
+      const cfg = {
+        ...example,
+        method: "road",
+        locks: [],
+        sites: [county],
+        area: names,
+      };
+      const plan = roadPlan(rows, pack, cfg);
+      const subset = await roadsFor(plan, null, read);
+      assert.equal(subset.cells.byteLength, plan.bytes);
+      for (let i = 0; i < rows.length; i++)
+        if (rows[i].county === county)
+          for (let j = 0; j < rows.length; j++)
+            assert.equal(
+              subset.cells[
+                subset.origins[i] * subset.width + subset.destinations[j]
+              ],
+              matrix[i * rows.length + j],
+            );
+    }
+    for (const inbound of [true, false]) {
+      const cfg = {
+        ...example,
+        method: "road",
+        locks: [],
+        sites: names.slice(0, 1),
+        area: names.slice(1),
+        inbound,
+      };
+      const subset = await roadsFor(roadPlan(rows, pack, cfg), null, read);
+      assert.deepEqual(solve(rows, subset, cfg), solve(rows, matrix, cfg));
+    }
+  }
+  console.log("Census, Intro and road subset checks passed");
+}
+checkBlocks().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
