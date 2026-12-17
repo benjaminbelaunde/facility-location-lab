@@ -13,13 +13,14 @@ auth=$(git -C "$root" config --get http.https://github.com/.extraheader)
 git config http.https://github.com/.extraheader "$auth"
 git fetch -q --depth=1 origin road-data
 git checkout -q -b road-data FETCH_HEAD
+failed=0
 for state in $STATES; do
   grep -Fxq "$state" "$root/network/states.txt"
   if test -s "$state/index.json"; then continue; fi
   echo "Preparing $state"
   mkdir -p "$state"
   cd "$work/$state"
-  curl --connect-timeout 20 -fsSL --retry 3 --retry-all-errors --max-time 1200 --output "$RUNNER_TEMP/source.pbf" -w '%{url_effective}\n' "https://download.geofabrik.de/north-america/us/$state/$state-latest.osm.pbf" > source.txt || { echo "::warning::Unavailable extract for $state"; cd ..; continue; }
+  curl --connect-timeout 20 -fsSL --retry 3 --retry-all-errors --max-time 1200 --output "$RUNNER_TEMP/source.pbf" -w '%{url_effective}\n' "https://download.geofabrik.de/north-america/us/$state/$state-latest.osm.pbf" > source.txt || { echo "::warning::Unavailable extract for $state"; failed=$((failed+1)); cd ..; if test "$failed" -ge 2; then exit 1; fi; continue; }
   osmium tags-filter "$RUNNER_TEMP/source.pbf" w/highway=motorway,trunk,primary,secondary,tertiary,motorway_link,trunk_link,primary_link,secondary_link,tertiary_link,residential,living_street,unclassified -o "$RUNNER_TEMP/roads.pbf" --overwrite
   "$RUNNER_TEMP/assemble" "$RUNNER_TEMP/roads.pbf"
   gzip -n -6 -- *.net
@@ -36,3 +37,4 @@ for state in $STATES; do
     sleep 4
   done
 done
+test "$failed" -eq 0

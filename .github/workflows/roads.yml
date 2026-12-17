@@ -1,5 +1,12 @@
 name: Build road tiles
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      batches:
+        type: string
+        description: 'JSON list of space-separated state groups. Existing states are skipped.'
+        default: '["delaware california arizona alabama hawaii kentucky minnesota nevada oklahoma utah","texas washington oregon alaska idaho louisiana mississippi new-hampshire rhode-island vermont"]'
+
 permissions:
   contents: write
 jobs:
@@ -8,13 +15,9 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
-        states:
-          - "delaware california arizona alabama hawaii kentucky minnesota nevada oklahoma utah"
-          - "texas washington oregon alaska idaho louisiana mississippi new-hampshire rhode-island vermont"
-          - "new-york pennsylvania illinois arkansas indiana maine missouri new-jersey south-carolina west-virginia"
-          - "florida ohio michigan connecticut iowa maryland montana new-mexico south-dakota wisconsin"
-          - "colorado north-carolina georgia virginia district-of-columbia kansas massachusetts nebraska north-dakota tennessee wyoming"
+        states: ${{ fromJSON(inputs.batches) }}
     steps:
       - uses: actions/checkout@v4
         with:
