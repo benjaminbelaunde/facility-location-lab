@@ -84,7 +84,7 @@ function preset() {
   $("mix").hidden = true;
   $("speedLabel").hidden = !hospital;
   $("speed").disabled = !hospital;
-  if ($("preset").value === "general") $("population").value = "population";
+  if ($("preset").value === "general") $("population").value = "bands";
   $("units").textContent = "(" + $("metric").value + ")";
 }
 function countiesFor(key) {
