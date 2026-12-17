@@ -17,6 +17,16 @@
     <script defer src="solver.js"></script>
     <script defer src="network.js"></script>
     <script defer src="app.js"></script>
+    <script>
+      window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+      // Report the two views separately without including query parameters or fragments.
+      window.va("beforeSend", (event) => {
+        const url = new URL(event.url, location.href);
+        const page = url.searchParams.has("lab") ? "/lab" : "/";
+        return { ...event, url: url.origin + page };
+      });
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
   </head>
   <body class="example">
     <header>
