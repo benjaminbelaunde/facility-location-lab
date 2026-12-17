@@ -117,7 +117,7 @@ function selection() {
           " tracts · " +
           (bytes / 1000000).toFixed(2) +
           " MB estimated geography · " +
-          (pack ? "Road and straight-line" : "Straight-line only")
+          (pack ? "Ready-made road distances" : "Check road size in Geography")
         : "Select one or more counties.";
 }
 if (typeof document !== "undefined") {

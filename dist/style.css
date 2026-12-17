@@ -1048,3 +1048,43 @@ form .inputs h2 {
     display: none;
   }
 }
+.roadCheck {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+#roadBox {
+  padding: 10px 20px;
+  background: #e6f3ed;
+  color: #175447;
+  font-size: 13px;
+  font-weight: 550;
+}
+#roadBox progress {
+  width: 100%;
+  height: 7px;
+  display: block;
+  accent-color: var(--green);
+  margin: 5px 0;
+}
+#roadBox button {
+  padding: 4px 7px;
+  font-size: 12px;
+  margin: 4px 4px 0 0;
+}
+@media (max-width: 760px) {
+  #roadBox {
+    position: fixed;
+    bottom: calc(62px + env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    z-index: 4;
+    padding: 7px 14px;
+  }
+  .workspace:has(#roadBox:not([hidden])) {
+    padding-bottom: 180px;
+  }
+  .workspace:has(#status:not(:empty)) #roadBox {
+    position: static;
+  }
+}

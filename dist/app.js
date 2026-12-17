@@ -201,7 +201,7 @@ function settings() {
     region,
     scenario: $("kind").value,
     demandLabel,
-    version: "2026.12.3",
+    version: "2026.12.4",
     countyIds: region === "custom" ? currentIds : packages[region].ids,
     method: $("method").value,
     area: countiesFor("a"),
@@ -237,6 +237,137 @@ function progress() {
     b.setAttribute("aria-current", +b.dataset.step === step ? "step" : "false");
   }
 }
+let networkIndex,
+  plan,
+  task,
+  allowRoad = true;
+function stopRoads() {
+  task?.controller.abort();
+  task?.router?.terminate();
+  task = null;
+  $("roadBox").hidden = true;
+}
+function planFor(cfg) {
+  if (!activePack) return tilePlan(tracts, cfg, networkIndex);
+  // Prepare both directions if demand and site counties differ, so a
+  // subsequent change of scenario can't silently use the wrong matrix.
+  const union = [...new Set([...cfg.area, ...cfg.sites])];
+  return roadPlan(tracts, activePack, { area: union, sites: union });
+}
+function roadStatus(text, i, total, failed = false) {
+  $("roadBox").hidden = step === 1;
+  $("roadText").textContent = text;
+  $("roadBar").hidden = !total;
+  if (total) {
+    $("roadBar").max = total;
+    $("roadBar").value = i;
+  }
+  $("cancelRoad").hidden = !!task?.roads;
+  $("retryRoad").hidden = !failed;
+}
+function roadError(job, message) {
+  if (task !== job) return;
+  job.router?.terminate();
+  job.failed = true;
+  roadStatus(message + " Retry or use straight-line distances.", 0, 0, true);
+  syncRun();
+}
+function syncRun() {
+  const waiting = step === 3 && $("method").value === "road" && !task?.roads;
+  $("run").disabled = !valid || waiting || !ready;
+  if (step === 3)
+    $("run").textContent = waiting
+      ? task?.failed
+        ? "Roads unavailable"
+        : "Preparing roads…"
+      : "Compare layouts ↗";
+  if (!example) $("compareRoad").disabled = !!task && !task.roads;
+}
+function startRoads() {
+  if (!plan || plan.error || task) return;
+  const job = (task = { controller: new AbortController() });
+  roadStatus("Loading OpenStreetMap · " + sizeLabel(plan), 0, 1);
+  const complete = (roads, missing = 0, cached = false) => {
+    if (job !== task) return;
+    job.router?.terminate();
+    job.roads = roads;
+    job.missing = missing;
+    roadStatus(
+      "Roads ready · " +
+        (cached ? "saved on this device" : sizeLabel(plan)) +
+        (missing
+          ? " · " + countLabel(missing, "tract") + " without a road match"
+          : ""),
+    );
+    syncRun();
+    if (job.compareWhenReady && layouts && ready) compare(true);
+  };
+  if (activePack) {
+    roadsFor(plan, job.controller.signal)
+      .then((roads) => complete(roads))
+      .catch(() => roadError(job, "Could not load road distances."));
+  } else {
+    try {
+      const router = (job.router = new Worker("router.js"));
+      router.onmessage = ({ data }) => {
+        if (job !== task) return;
+        if (data.error) return roadError(job, data.error);
+        if (data.phase)
+          return roadStatus(
+            data.phase +
+              " · " +
+              data.i.toLocaleString() +
+              " of " +
+              data.total.toLocaleString(),
+            data.i,
+            data.total,
+          );
+        const mapping = new Int32Array(tracts.length).fill(-1);
+        plan.indices.forEach((i, k) => (mapping[i] = k));
+        complete(
+          {
+            cells: data.cells,
+            origins: mapping,
+            destinations: mapping,
+            width: plan.indices.length,
+          },
+          data.missing,
+          data.cached,
+        );
+      };
+      router.onerror = () => roadError(job, "Routing worker stopped.");
+      const points = plan.indices.map((i) => ({
+        x: tracts[i].x,
+        y: tracts[i].y,
+      }));
+      router.postMessage({ plan, points });
+    } catch (e) {
+      roadError(job, "Browser routing unavailable.");
+    }
+  }
+  syncRun();
+}
+$("cancelRoad").onclick = () => {
+  stopRoads();
+  allowRoad = false;
+  $("method").value = "direct";
+  $("prepareRoad").checked = false;
+  if (layouts) {
+    syncRun();
+    return;
+  }
+  dirty();
+};
+$("retryRoad").onclick = () => {
+  const request = task?.compareWhenReady;
+  stopRoads();
+  startRoads();
+  if (task) task.compareWhenReady = request;
+};
+$("prepareRoad").onchange = () => {
+  allowRoad = $("prepareRoad").checked;
+  if (!allowRoad) stopRoads();
+};
 function dirty() {
   if (!ready || example) return;
   preview = true;
@@ -257,12 +388,17 @@ function dirty() {
     !count || !eligible
       ? "Choose at least one demand county and one eligible site county."
       : "";
-  const plan = roadPlan(tracts, activePack, config);
-  const roadInfo = plan
-    ? "Road data · " +
-      sizeLabel(plan) +
-      " for this selection. Downloaded when you run a road comparison."
-    : "Straight-line only. No road package covers this selection.";
+  if (step === 1) {
+    plan = planFor(config);
+    $("prepareRoad").disabled = !!plan.error;
+    $("prepareRoad").checked = allowRoad && !plan.error;
+    $("method").disabled = $("direction").disabled = !!plan.error;
+    $("method").value = $("prepareRoad").checked ? "road" : "direct";
+    $("roadBox").hidden = true;
+  }
+  const roadInfo =
+    plan.error || "OpenStreetMap · " + sizeLabel(plan) + " of road data.";
+  if (step > 1 && config.method === "road" && !task) startRoads();
   $("location").textContent =
     step === 1 ? $("region").selectedOptions[0].text : areaName();
   $("mapTitle").textContent =
@@ -322,8 +458,8 @@ function dirty() {
     $("availability").textContent =
       config.method === "road"
         ? roadInfo
-        : plan
-          ? "Straight-line uses no road data. You can compare methods after running."
+        : !plan.error
+          ? "Straight-line distances use tract reference points."
           : roadInfo;
     $("goal").textContent =
       config.objective === "median"
@@ -347,12 +483,15 @@ function dirty() {
     "Compare layouts ↗",
   ][step];
   progress();
+  syncRun();
   draw();
 }
 function go(n) {
   if (!ready || (n > step && !valid)) return;
   if (n === 1 || step === 1) fitCounties(n);
   step = n;
+  if (step === 1 && task && !task.roads) stopRoads();
+  $("roadBox").hidden = step === 1 || !task;
   furthest = Math.max(step, furthest);
   for (const [i, id] of ["geo", "demand", "logistics"].entries())
     $(id).hidden = i + 1 !== step;
@@ -396,12 +535,19 @@ function update() {
   for (const input of $("mix").querySelectorAll("input"))
     input.disabled = step !== 2 || $("mix").hidden;
   $("units").textContent = "(" + $("metric").value + ")";
-  if (step === 1) furthest = 1;
+  if (step === 1) {
+    furthest = 1;
+    stopRoads();
+  }
   dirty();
 }
 $("settings").onchange = (e) => {
   const id = e.target.id;
   if (id === "region") return load();
+  if (id === "method") {
+    allowRoad = $("method").value === "road";
+    if (!allowRoad && task && !task.roads) stopRoads();
+  }
   if (!ready) return;
   if (id === "preset") defaults();
   if ($("ages").contains(e.target)) $("population").value = "bands";
@@ -423,11 +569,16 @@ $("settings").oninput = (e) => {
 };
 $("settings").onsubmit = (e) => {
   e.preventDefault();
-  if (!ready || !valid) return;
+  if (!ready || !valid || $("run").disabled) return;
   if (step < 3) go(step + 1);
   else compare();
 };
-$("compareRoad").onclick = () => compare(true);
+$("compareRoad").onclick = () => {
+  if (task?.roads) return compare(true);
+  if (!task) startRoads();
+  if (task) task.compareWhenReady = true;
+  if (innerWidth <= 760) $("roadBox").scrollIntoView();
+};
 function finish(error) {
   ready = true;
   $("settings").inert = false;
@@ -451,9 +602,16 @@ async function compare(both = false) {
   worker?.terminate();
   try {
     const needRoad = both || config.method === "road";
-    const roads = needRoad
-      ? await roadsFor(roadPlan(tracts, activePack, config), download.signal)
-      : null;
+    const roads = needRoad ? task?.roads : null;
+    if (needRoad && !roads) throw Error("Wait for roads to finish loading.");
+    if (roads)
+      config.roadSource = activePack
+        ? { package: activePack }
+        : {
+            version: plan.version,
+            tiles: plan.files.map(([name]) => name),
+            missing: task.missing,
+          };
     if (id !== generation) return;
     worker = new Worker("solver.js");
     const fail = (error) => {
@@ -474,7 +632,7 @@ async function compare(both = false) {
     };
     worker.postMessage(
       { config, roads, tracts: tracts.map(({ paths, path, ...t }) => t) },
-      roads ? [(roads.cells || roads).buffer] : [],
+      [],
     );
   } catch (e) {
     finish();
@@ -484,6 +642,8 @@ async function compare(both = false) {
 }
 async function load() {
   const id = ++generation;
+  stopRoads();
+  plan = null;
   region = $("region").value;
   ready = false;
   preview = false;
@@ -516,7 +676,13 @@ async function load() {
       regionalData(region, signal),
       example ? resource("example.json", signal).then((r) => r.json()) : null,
     ]);
-    if (!example) await demographics(rows, signal);
+    if (!example) {
+      await demographics(rows, signal);
+      if (!pack && !networkIndex)
+        networkIndex = await fetch("network.json", { signal })
+          .then((r) => r.json())
+          .catch(() => null);
+    }
     if (id !== generation) return;
     activePack = pack;
     tracts = rows;
@@ -666,7 +832,12 @@ function show(index) {
   $("hint").textContent = example
     ? "Select a tract for details · Drag to pan"
     : "Select a tract for details or to lock a site";
-  $("compareRoad").hidden = !activePack || !!alternate;
+  $("compareRoad").hidden = example || !!plan?.error || !!alternate;
+  $("compareRoad").disabled = !!task && !task.roads;
+  if (!example && !alternate && !plan?.error)
+    $("compareRoad").textContent = task?.roads
+      ? "Compare distance methods"
+      : "Compare distance methods · Load " + sizeLabel(plan);
   $("liveTotal").textContent = "";
   if (!example)
     $("availability").textContent =
@@ -904,6 +1075,7 @@ $("switch").onclick = () => {
   [layouts, alternate] = [alternate, layouts];
   config.method = config.method === "road" ? "direct" : "road";
   $("method").value = config.method;
+  if (!example) allowRoad = config.method === "road";
   finish();
   show(selected);
 };

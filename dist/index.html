@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="style.css" />
     <script defer src="regions.js"></script>
     <script defer src="solver.js"></script>
+    <script defer src="network.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body class="example">
@@ -51,6 +52,10 @@
                 Search U.S. cities &amp; counties
               </button>
 
+              <label class="roadCheck"
+                ><input type="checkbox" id="prepareRoad" checked />Prepare roads
+                during Step 2</label
+              >
               <h3>Counties</h3>
               <p>
                 Demand counts people to serve. Sites are places where a facility
@@ -189,6 +194,14 @@
               <p id="goal"></p>
             </div>
           </div>
+          <div id="roadBox" hidden>
+            <span id="roadText" role="status"></span>
+            <progress id="roadBar" aria-label="Road preparation"></progress>
+            <button id="cancelRoad" type="button">
+              Use straight-line instead
+            </button>
+            <button id="retryRoad" type="button" hidden>Retry roads</button>
+          </div>
           <div class="submit">
             <button id="edit" type="button">← Back</button>
             <button id="run" disabled>Next →</button>
@@ -317,8 +330,8 @@
       <button disabled id="prepare">Use these counties →</button>
       <p>
         Facility Location Lab loads and caches data automatically when browser
-        storage is available. Road coverage includes the Bay Area,
-        Portland–Vancouver, Denver County and Washington, DC.
+        storage is available. Check the road download size on the map before
+        continuing to Demand.
       </p>
     </dialog>
     <dialog id="info">
@@ -333,9 +346,18 @@
         largest selected tract total.
       </p>
       <p>
-        County selections control route endpoints. Precomputed OpenStreetMap
-        distances retain paths through other counties and account for one-way
-        streets. The example uses saved solver results.
+        The Intro uses saved solver results. The four preset regions have
+        precomputed road distances. Elsewhere the browser combines OpenStreetMap
+        files around the tract reference points, allowing about 15 km of extra
+        travel area on each side. Roads can cross county lines. Distances follow
+        one-way rules but omit turn restrictions, service roads and traffic. A
+        tract without a usable junction within 3 km is unmatched. Detours
+        outside the downloaded area may look longer or unreachable. These are
+        planning estimates.
+        <a
+          href="https://github.com/benjaminbelaunde/facility-location-lab/tree/road-data"
+          >Download the ODbL road files</a
+        >.
       </p>
       <p>
         Each layout reselects all unlocked sites. The coverage gain compares

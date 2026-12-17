@@ -5,7 +5,7 @@ on:
       batches:
         type: string
         description: 'JSON list of space-separated state groups. Existing states are skipped.'
-        default: '["delaware california arizona alabama hawaii kentucky minnesota nevada oklahoma utah","texas washington oregon alaska idaho louisiana mississippi new-hampshire rhode-island vermont"]'
+        default: '["alabama georgia maryland new-jersey south-carolina wyoming", "alaska hawaii massachusetts new-mexico south-dakota", "arizona idaho michigan new-york tennessee", "arkansas illinois minnesota north-carolina texas", "california indiana mississippi north-dakota utah", "colorado iowa missouri ohio vermont", "connecticut kansas montana oklahoma virginia", "delaware kentucky nebraska oregon washington", "district-of-columbia louisiana nevada pennsylvania west-virginia", "florida maine new-hampshire rhode-island wisconsin"]'
 
 permissions:
   contents: write

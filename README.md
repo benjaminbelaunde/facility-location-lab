@@ -15,7 +15,7 @@ Compare up to ten sites across the United States. Select **Search U.S. cities & 
 ## Run locally
 
 ```sh
-git clone https://github.com/benjaminbelaunde/facility-location-lab.git
+git clone --single-branch https://github.com/benjaminbelaunde/facility-location-lab.git
 cd facility-location-lab
 ```
 
@@ -38,7 +38,11 @@ JSON exports contain the settings, an ordered GEOID array, layouts and assignmen
 
 The planner fetches and locally caches the selected Census files using the browser Cache API. Straight-line distances use the haversine formula, calculated in a worker. Minutes apply one speed to the chosen distance. Straight-line minutes can substantially underestimate driving time.
 
-The Intro uses saved results and downloads no road matrix. The Lab requests directed road distances only at comparison time. For partial regions it fetches blocks for the selected origin and destination counties, preserving routes that pass through other counties. Full regions use a single matrix. Straight-line runs skip roads until you request the method comparison. Crossing package boundaries switches to straight-line analysis. Both layouts use the same eligible sites within a package. Compare the straight-line choices on the road network to isolate the effect of site selection. The map represents each site by its tract. The Bay Area study used Census reference points snapped to roads, which may differ from the interior points used for straight-line distances.
+The Intro uses saved results and downloads no road matrix. In Geography, check the size estimate and leave **Prepare roads during Step 2** selected to download the network while defining demand. You can turn this off before continuing or cancel during preparation. Browser storage can reuse road files and the most recent computed matrix.
+
+Bay Area, Portland–Vancouver, Denver County and Washington, DC preserve their study matrices. Other covered selections use [OpenStreetMap road tiles](https://github.com/benjaminbelaunde/facility-location-lab/tree/road-data) that cross county and state boundaries. The browser joins the tiles and computes directed distances in a WebAssembly worker. A 15 km margin accommodates local detours. Routing may miss longer detours. A missing road match or disconnected trip counts as unreachable. Use smaller selections for large or dispersed networks. See [routing details and limits](network/README.md).
+
+Compare the two sets of proposed sites under the same road evaluation to isolate the effect of site selection. The Bay Area study uses Census reference points snapped to roads, which may differ from the interior points used for straight-line distances.
 
 The national catalog includes 50 states and DC. To regenerate it, run `python3 national.py INPUT_DIRECTORY` with the ACS inputs below, the [2023 place Gazetteer](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_place_national.zip) as atlas-places.zip, and the 2023 cartographic county file cb_2023_us_county_500k.zip as atlas-counties.zip. Place each state tract zip in atlas-us/ named by its two-digit state FIPS code with the .zip extension. The script checks that all populated ACS tracts are represented. Increment the cache version in dist/regions.js when refreshing the inputs.
 
