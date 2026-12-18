@@ -16,6 +16,7 @@
     <script defer src="regions.js"></script>
     <script defer src="solver.js"></script>
     <script defer src="network.js"></script>
+    <script defer src="share.js"></script>
     <script defer src="app.js"></script>
     <script>
       window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -233,7 +234,10 @@
           <p id="answer" aria-live="polite"></p>
           <div id="options" role="group" aria-label="Select layout"></div>
           <div id="bars"></div>
-          <div id="metrics"></div>
+          <div class="result-tools">
+            <div id="metrics"></div>
+            <button id="share" hidden>Share analysis</button>
+          </div>
           <div id="launch">
             <a href="?lab">Start your own analysis →</a>
             <p>
@@ -363,6 +367,16 @@
         storage is available. Check the road download size on the map before
         continuing to Demand.
       </p>
+    </dialog>
+    <dialog id="shareBox" aria-labelledby="shareTitle">
+      <h2 id="shareTitle">Share analysis</h2>
+      <p>Anyone with this link can see your settings and locked sites. The Lab recalculates the layouts using current data. Changes you make later stay separate.</p>
+      <input id="shareUrl" aria-label="Analysis link" readonly />
+      <div class="share-actions">
+        <button id="copyLink">Copy link</button>
+        <button id="closeShare">Done</button>
+      </div>
+      <p id="copyStatus" role="status"></p>
     </dialog>
     <dialog id="info">
       <button id="close">Close</button>

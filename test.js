@@ -270,3 +270,23 @@ checkBlocks().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
+
+const links = require("./dist/share.js");
+const schools = {
+  region: "custom", counties: ["360053","360473","360613","360813"],
+  preset: "general", kind: "general", population: "bands",
+  ages: [0], income: [0], weights: [1,1,1,1], count: 4,
+  metric: "min", method: "road", threshold: 15, speed: 30,
+  objective: "coverage", direction: "in", locks: [], layout: 4,
+  layer: "gaps", both: true, open: false,
+};
+assert(fs.readFileSync("dist/tutorial.html","utf8").includes("?lab" + links.encode(schools)));
+for (const view of [schools, {...schools, preset:"health", population:"mix",
+  weights:[0.5,0,1,10], counties:["360051","360472"], locks:["36047029300"],
+  layout:2, layer:"areas", method:"direct", open:true}]) {
+  assert.deepEqual(links.decode(links.encode(view)), view);
+}
+for (const bad of [{count:11}, {layout:0}, {speed:0}, {ages:[]}, {region:"__proto__"},
+  {counties:["360053","360051"]}, {locks:["invalid"]}, {threshold:Infinity}])
+  assert.throws(() => links.decode(links.encode({...schools, ...bad})));
+for (const hash of ["#v2=test", "#v1=bad!", "#v1=YWJj"]) assert.throws(() => links.decode(hash));

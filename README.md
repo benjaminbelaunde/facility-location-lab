@@ -72,3 +72,9 @@ Use Python with numpy, scipy, pyshp, shapely and osmium. To reproduce the Portla
 Rebuilding the historical Bay Area matrix with `python3 prepare.py INPUT_DIRECTORY bay STUDY_DIRECTORY` also requires the California tract zip as atlas-ca.zip and original study intermediates (three_hub_tract_assignments.csv, tract_road_distances_connected.npz and road_graph.npz). The repository includes the finished matrix. The source graph and intermediate files are external.
 
 Based on Benjamin Belaunde’s December 2026 Human Mobility & Network Science project at UC Berkeley.
+
+### Share an analysis
+
+Choose a layout in Intro or after running the Lab, then select **Share analysis → Copy link**. The link opens an editable Lab comparison, including the selected layout, map layer, county eligibility, demand filters, locked census tracts, travel settings and objective. The recipient downloads the necessary public data and runs the solver locally. Results can change when data or algorithms change. Use Export to keep a snapshot.
+
+The versioned URL fragment contains the settings. Anyone with the link can read them. No account or saved server record is required. Vercel Analytics receives only the page label. Use Share analysis again after editing to generate an updated link.

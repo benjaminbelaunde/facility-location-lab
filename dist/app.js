@@ -300,7 +300,8 @@ function startRoads() {
           : ""),
     );
     syncRun();
-    if (job.compareWhenReady && layouts && ready) compare(true);
+    if (job.shared && ready) compare(job.shared.both, job.shared);
+    else if (job.compareWhenReady && layouts && ready) compare(true);
   };
   if (activePack) {
     roadsFor(plan, job.controller.signal)
@@ -370,6 +371,8 @@ $("prepareRoad").onchange = () => {
 };
 function dirty() {
   if (!ready || example) return;
+  $("share").hidden = true;
+  if (task) delete task.shared;
   preview = true;
   layouts = alternate = null;
   $("detail").hidden =
@@ -586,18 +589,20 @@ function finish(error) {
   $("status").textContent = error || "";
   progress();
 }
-async function compare(both = false) {
+async function compare(both = false, shared = null) {
   const id = generation;
   const index = both ? selected : -1;
   config = settings();
   ready = false;
   progress();
   $("settings").inert = true;
+  $("share").hidden = true;
   $("run").disabled = $("save").disabled = true;
   $("tables").hidden = $("detail").hidden = $("layer").hidden = true;
   $("options").replaceChildren();
   $("answer").textContent = $("metrics").textContent = "";
-  if (both) $("contrast").open = true;
+  if (shared) $("contrast").open = shared.open;
+  else if (both) $("contrast").open = true;
   $("title").textContent = $("status").textContent = "Comparing layouts…";
   worker?.terminate();
   try {
@@ -631,7 +636,10 @@ async function compare(both = false) {
       layouts = data.layouts;
       alternate = data.alternate;
       $("save").disabled = false;
-      show(index < 0 ? layouts.length - 1 : index);
+      const target = shared
+        ? layouts.findIndex(row => row.chosen.length === shared.layout)
+        : index;
+      show(target < 0 ? layouts.length - 1 : target);
       if (innerWidth <= 760) $("lab").scrollIntoView();
     };
     worker.postMessage(
@@ -644,7 +652,7 @@ async function compare(both = false) {
     $("status").textContent = e.message + " Retry the comparison.";
   }
 }
-async function load() {
+async function load(shared = null) {
   const id = ++generation;
   stopRoads();
   plan = null;
@@ -662,6 +670,7 @@ async function load() {
     ? "Preparing the Bay Area example…"
     : "Loading geography…";
   $("status").textContent = "Loading…";
+  $("share").hidden = true;
   $("run").disabled = $("save").disabled = true;
   $("tables").hidden = $("detail").hidden = $("layer").hidden = true;
   for (const k of [
@@ -736,6 +745,13 @@ async function load() {
     finish();
     lockList();
     go(1);
+    if (shared) {
+      try {
+        restoreStudy(shared);
+      } catch {
+        invalidStudy();
+      }
+    }
   } catch (e) {
     if (id !== generation) return;
     $("title").textContent = "Region unavailable";
@@ -830,6 +846,7 @@ function renderExperiment(row, index) {
     config.method === "road" ? "Show straight-line layout" : "Show road layout";
 }
 function show(index) {
+  $("share").hidden = false;
   preview = false;
   $("tables").hidden = $("layer").hidden = false;
   if (!example) $("status").textContent = "";
@@ -1400,4 +1417,109 @@ $("save").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
-load();
+
+function studyUrl() {
+  const code = new Map(tracts.map(t => [t.id.slice(0, 5), t.county]));
+  const state = {
+    region, counties: config.countyIds.map(id => id +
+      (Number(config.area.includes(code.get(id))) + 2 * Number(config.sites.includes(code.get(id))))),
+    preset: example ? config.scenario : $("preset").value,
+    kind: config.scenario, population: config.measure,
+    ages: config.ageBands || [1], income: config.incomeBands || [0, 1, 2, 3, 4],
+    weights: Object.keys(labels).map(key => config.weights[key] ?? 1),
+    count: config.count, metric: config.metric, method: config.method,
+    threshold: config.threshold, speed: config.metric === "min" ? config.speed : 35,
+    objective: config.objective, direction: config.inbound ? "in" : "out",
+    locks: config.locks.map(i => tracts[i].id),
+    layout: layouts[selected].chosen.length, layer: $("layer").value,
+    both: !!alternate, open: !!alternate && $("contrast").open,
+  };
+  return location.origin + location.pathname + "?lab" + studyLinks.encode(state);
+}
+
+$("share").onclick = () => {
+  $("shareUrl").value = studyUrl();
+  $("copyStatus").textContent = "";
+  $("shareBox").showModal();
+  $("shareUrl").select();
+};
+$("shareUrl").onclick = () => $("shareUrl").select();
+$("closeShare").onclick = () => $("shareBox").close();
+$("copyLink").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("shareUrl").value);
+    $("copyStatus").textContent = "Link copied.";
+  } catch {
+    $("shareUrl").focus();
+    $("shareUrl").select();
+    $("copyStatus").textContent = "Copy the selected link using your device’s Copy command.";
+  }
+};
+
+function restoreStudy(s) {
+  const check = studyLinks.check;
+  const flags = new Map(s.counties.map(c => [c.slice(0, 5), +c[5]]));
+  const byName = new Map(tracts.map(t => [t.county, flags.get(t.id.slice(0, 5))]));
+  check(s.population !== "study" || activePack === "bay");
+  const fixed = s.locks.map(id => tracts.findIndex(t => t.id === id && t.site));
+  check(fixed.every(i => i >= 0 && (byName.get(tracts[i].county) & 2)));
+  counties.forEach((name, i) => {
+    $("a" + i).checked = !!(byName.get(name) & 1);
+    $("s" + i).checked = !!(byName.get(name) & 2);
+  });
+  for (const key of ["preset", "kind", "population", "count", "metric",
+    "threshold", "speed", "objective", "direction", "layer"]) $(key).value = s[key];
+  for (const key of ["ages", "income"])
+    for (const box of $(key).querySelectorAll("input"))
+      box.checked = s[key].includes(+box.value);
+  Object.keys(labels).forEach((key, i) => $("w" + key).value = s.weights[i]);
+  preferredCount = s.count;
+  locks = fixed;
+  allowRoad = s.method === "road";
+  update();
+  check(valid && (!(allowRoad || s.both) || !plan.error));
+  go(3);
+  check(valid);
+  if (allowRoad || s.both) {
+    if (!task) startRoads();
+    task.shared = s;
+  } else compare(false, s);
+}
+
+function invalidStudy() {
+  history.replaceState(null, "", location.pathname + "?lab");
+  $("region").value = "bay";
+  allowRoad = true;
+  preferredCount = 3;
+  $("preset").value = "general";
+  load().then(() => {
+    if (ready) $("status").textContent =
+      "This shared analysis is invalid or no longer available. Check the link or start a new study.";
+  });
+}
+
+async function start() {
+  if (example || !location.hash) return load();
+  try {
+    const s = studyLinks.decode(location.hash);
+    const ids = s.counties.map(c => c.slice(0, 5));
+    if (s.region === "custom") {
+      catalog = await (await resource("us/catalog.json")).json();
+      studyLinks.check(ids.every(id => Object.hasOwn(catalog, id)) &&
+        ids.reduce((n, id) => n + catalog[id].count, 0) <= MAX_TRACTS);
+      currentIds = ids.sort();
+      $("custom").hidden = false;
+      $("custom").textContent = ids.length === 1 ? countyName(ids[0]) : ids.length + " selected counties";
+    } else {
+      studyLinks.check(ids.join() === packages[s.region].ids.join());
+    }
+    $("region").value = s.region;
+    return load(s);
+  } catch {
+    invalidStudy();
+  }
+}
+window.addEventListener("hashchange", () => {
+  if (!example) location.reload();
+});
+start();

@@ -1151,3 +1151,22 @@ form .inputs h2 {
   color: var(--accent-hover);
   text-underline-offset: 0.2em;
 }
+
+.result-tools, .share-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.result-tools:has(#share[hidden]) { display: none; }
+#metrics { flex: 1 1 190px; }
+#share, #copyLink {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+#share:hover, #copyLink:hover { background: var(--accent-hover); }
+#share { padding: 7px 12px; margin: 4px 0; }
+#shareUrl { width: 100%; cursor: text; }
+.share-actions { margin-top: 14px; }
+#copyStatus { min-height: 1.5em; margin-bottom: 0; }

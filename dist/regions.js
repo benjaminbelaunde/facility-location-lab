@@ -124,8 +124,8 @@ if (typeof document !== "undefined") {
   el("browse").onclick = async () => {
     el("picker").showModal();
     try {
-      if (!catalog) {
-        catalog = await (await resource("us/catalog.json")).json();
+      if (!catalog) catalog = await (await resource("us/catalog.json")).json();
+      if (el("state").options.length === 1) {
         for (const state of [
           ...new Set(Object.values(catalog).map((c) => c.state)),
         ].sort())
