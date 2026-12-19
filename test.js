@@ -290,3 +290,14 @@ for (const bad of [{count:11}, {layout:0}, {speed:0}, {ages:[]}, {region:"__prot
   {counties:["360053","360051"]}, {locks:["invalid"]}, {threshold:Infinity}])
   assert.throws(() => links.decode(links.encode({...schools, ...bad})));
 for (const hash of ["#v2=test", "#v1=bad!", "#v1=YWJj"]) assert.throws(() => links.decode(hash));
+
+const { packages, packageFor, MAX_TRACTS } = require("./dist/regions.js");
+const nyc = packages.nyc;
+assert.equal(nyc.ids.length, 12);
+assert.equal(new Set(nyc.ids).size, 12);
+assert(nyc.ids.reduce((n, id) => n + catalog[id].count, 0) <= MAX_TRACTS);
+assert.equal(packageFor(nyc.ids), undefined);
+assert.equal(packageFor(["36061"]), undefined);
+assert.equal(packageFor(["06001"]), "bay");
+const metro = { ...schools, region: "nyc", counties: nyc.ids.map(id => id + "3") };
+assert.deepEqual(links.decode(links.encode(metro)), metro);

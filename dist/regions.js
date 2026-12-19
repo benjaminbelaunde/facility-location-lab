@@ -15,6 +15,14 @@ const packages = {
     ],
     size: 14109010,
   },
+  nyc: {
+    name: "New York City – North Jersey",
+    ids: [
+      "34003", "34013", "34017", "34031", "34039",
+      "36005", "36047", "36059", "36061", "36081", "36085", "36119",
+    ],
+    tiled: true,
+  },
   portland: {
     name: "Portland – Vancouver",
     ids: ["41005", "41051", "41067", "53011"],
@@ -33,7 +41,7 @@ const MAX_TRACTS = 4000;
 const countyName = (id) => catalog[id].name + ", " + catalog[id].state;
 const packageFor = (ids) =>
   Object.keys(packages).find(
-    (key) => ids.length && ids.every((id) => packages[key].ids.includes(id)),
+    (key) => !packages[key].tiled && ids.length && ids.every((id) => packages[key].ids.includes(id)),
   );
 async function resource(path, signal) {
   const cache = await window.caches?.open("atlas-2023-v2").catch(() => null);
@@ -131,7 +139,9 @@ if (typeof document !== "undefined") {
         ].sort())
           el("state").add(new Option(state, state));
       }
-      chosenCounties = new Set(region === "custom" ? currentIds : []);
+      chosenCounties = new Set(
+        region === "custom" ? currentIds : packages[region]?.tiled ? packages[region].ids : [],
+      );
       selection();
       search();
       el("query").focus();
@@ -171,10 +181,14 @@ async function regionalData(region, signal) {
     const all = await (await resource(pack + ".json", signal)).json();
     return { rows: all.filter((t) => ids.includes(t.id.slice(0, 5))), pack };
   }
+  if (!catalog) catalog = await (await resource("us/catalog.json", signal)).json();
   const rows = [];
-  for (const id of ids) {
-    const file = await resource("us/" + id + ".json", signal);
-    const records = await file.json();
+  // Limit simultaneous requests and keep the same tract order as custom studies.
+  for (let i = 0; i < ids.length; i += 6) {
+    const batch = await Promise.all(ids.slice(i, i + 6).map(async id =>
+      (await resource("us/" + id + ".json", signal)).json()
+    ));
+    const records = batch.flat();
     for (const [id, x, y, population, older, young, homes, paths] of records) {
       rows.push({
         id,
@@ -319,4 +333,4 @@ async function roadsFor(plan, signal, read = resource) {
   return matrix;
 }
 
-if (typeof module !== "undefined") module.exports = { roadPlan, roadsFor };
+if (typeof module !== "undefined") module.exports = { roadPlan, roadsFor, packages, packageFor, MAX_TRACTS };

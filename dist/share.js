@@ -24,7 +24,7 @@ const studyLinks = (() => {
       new Set(a).size === a.length && a.every(valid);
     const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
     const bands = a => list(a, 5, n => integer(n, 0, 4)) && a.length;
-    check(["bay", "dc", "portland", "denver", "custom"].includes(region));
+    check(["bay", "nyc", "dc", "portland", "denver", "custom"].includes(region));
     check(list(counties, 4000, c => typeof c === "string" && /^\d{5}[0-3]$/.test(c)));
     check(new Set(counties.map(c => c.slice(0, 5))).size === counties.length);
     check(counties.some(c => +c[5] & 1) && counties.some(c => +c[5] & 2));

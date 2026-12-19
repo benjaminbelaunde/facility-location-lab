@@ -42,6 +42,8 @@ The planner fetches and locally caches the selected Census files using the brows
 
 The Intro uses saved results and downloads no road matrix. In Geography, check the size estimate and leave **Prepare roads during Step 2** selected to download the network while defining demand. You can turn this off before continuing or cancel during preparation. Browser storage can reuse road files and the most recent computed matrix.
 
+The **New York City – North Jersey** preset includes all five boroughs, Nassau and Westchester in New York, plus Bergen, Essex, Hudson, Passaic and Union in New Jersey. Use the Demand and Sites columns to adjust which counties contribute residents and which can host facilities. The browser prepares roads on demand.
+
 Bay Area, Portland–Vancouver, Denver County and Washington, DC preserve their study matrices. Other covered selections use [OpenStreetMap road tiles](https://github.com/benjaminbelaunde/facility-location-lab/tree/road-data) that cross county and state boundaries. The browser joins the tiles and computes directed distances in a WebAssembly worker. A 15 km margin accommodates local detours. Routing may miss longer detours. A missing road match or disconnected trip counts as unreachable. Use smaller selections for large or dispersed networks. See [routing details and limits](network/README.md).
 
 Compare the two sets of proposed sites under the same road evaluation to isolate the effect of site selection. The Bay Area study uses Census reference points snapped to roads, which may differ from the interior points used for straight-line distances.

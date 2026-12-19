@@ -60,6 +60,7 @@
               <label
                 >Study area<select id="region">
                   <option value="bay">San Francisco Bay Area</option>
+                  <option value="nyc">New York City – North Jersey</option>
                   <option value="portland">Portland – Vancouver</option>
                   <option value="dc">Washington, DC</option>
                   <option value="denver">Denver County</option>
@@ -390,8 +391,9 @@
         largest selected tract total.
       </p>
       <p>
-        The Intro uses saved solver results. The four preset regions have
-        precomputed road distances. Elsewhere the browser combines OpenStreetMap
+        The Intro uses saved solver results. The Bay Area, Portland, Denver and
+        Washington, DC use precomputed road distances. For New York City – North
+        Jersey and other areas without a matrix, the browser combines OpenStreetMap
         files around the tract reference points, allowing about 15 km of extra
         travel area on each side. Roads can cross county lines. Distances follow
         one-way rules but omit turn restrictions, service roads and traffic. A
