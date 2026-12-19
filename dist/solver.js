@@ -35,7 +35,21 @@ function demandProfile(tracts, config) {
     throw Error("Choose a population and at least one demand county.");
   return { mass, total, demand, totals };
 }
+const KM_PER_MILE = 1.609344;
 function solve(tracts, roads, config) {
+  // Optimize in the original units so unit changes cannot affect penalties or ties.
+  if (config.metric === "mi") {
+    const rows = solve(tracts, roads, {
+      ...config, metric: "km", threshold: config.threshold * KM_PER_MILE,
+    });
+    for (const row of rows) {
+      row.mean /= KM_PER_MILE;
+      row.p90 /= KM_PER_MILE;
+      if (row.onRoads) row.onRoads.mean /= KM_PER_MILE;
+      for (const record of row.records) record.d /= KM_PER_MILE;
+    }
+    return rows;
+  }
   const {
     metric,
     inbound,
@@ -74,7 +88,8 @@ function solve(tracts, roads, config) {
     throw Error(
       "Check the facility count, locked sites and eligible counties.",
     );
-  const scale = metric === "min" ? 60 / speed : 1;
+  const kmh = config.speedUnit === "mph" ? speed * KM_PER_MILE : speed;
+  const scale = metric === "min" ? 60 / kmh : 1;
   const roadDistance = roads?.cells
     ? (i, j) =>
         roads.cells[roads.origins[i] * roads.width + roads.destinations[j]]

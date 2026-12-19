@@ -75,6 +75,10 @@ Rebuilding the historical Bay Area matrix with `python3 prepare.py INPUT_DIRECTO
 
 Based on Benjamin Belaunde’s December 2026 Human Mobility & Network Science project at UC Berkeley.
 
+### Travel units
+
+In Logistics, select **mi (miles)** or **km** for distance. Choose **min** to enter a travel speed in **mph** or **km/h**. Switching units converts the current values using 1 mile = 1.609344 km. Displayed conversions are rounded to four decimal places. Minute estimates assume a constant speed. Exported travel values and thresholds use `config.metric`, and `config.speedUnit` defaults to km/h for older studies.
+
 ### Share an analysis
 
 Choose a layout in Intro or after running the Lab, then select **Share analysis → Copy link**. The link opens an editable Lab comparison, including the selected layout, map layer, county eligibility, demand filters, locked census tracts, travel settings and objective. The recipient downloads the necessary public data and runs the solver locally. Results can change when data or algorithms change. Use Export to keep a snapshot.

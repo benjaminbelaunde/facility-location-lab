@@ -69,6 +69,28 @@ $("mix").innerHTML = Object.entries(labels)
   )
   .join("");
 
+// Keep unrounded quantities for computation while showing compact conversions.
+const converted = new Map();
+const displayValue = n => +n.toFixed(4);
+function quantity(id) {
+  return converted.get(id) ?? +$(id).value;
+}
+function setQuantity(id, value) {
+  converted.set(id, value);
+  $(id).value = displayValue(value);
+}
+function syncUnits() {
+  const metric = $("metric").value;
+  const mph = $("speedUnit").value === "mph";
+  $("units").textContent = "(" + metric + ")";
+  $("speedUnits").textContent = mph ? "(mph)" : "(km/h)";
+  $("speedLabel").hidden = metric !== "min";
+  $("speed").disabled = step !== 3 || metric !== "min";
+  $("threshold").min = metric === "mi" ? 0.0621 : 0.1;
+  $("threshold").max = metric === "mi" ? 1242.7424 : 2000;
+  $("speed").min = mph ? 0.6213 : 1;
+  $("speed").max = mph ? 93.2057 : 150;
+}
 function preset() {
   const hospital = $("preset").value === "health";
   $("layer").value = hospital ? "gaps" : "areas";
@@ -80,12 +102,10 @@ function preset() {
   $("objective").value = hospital ? "coverage" : "median";
   $("direction").value = hospital ? "in" : "out";
   $("metric").value = hospital ? "min" : "km";
-  $("threshold").value = hospital ? 30 : 50;
+  setQuantity("threshold", hospital ? 30 : 50);
   $("mix").hidden = true;
-  $("speedLabel").hidden = !hospital;
-  $("speed").disabled = !hospital;
+  syncUnits();
   if ($("preset").value === "general") $("population").value = "bands";
-  $("units").textContent = "(" + $("metric").value + ")";
 }
 function countiesFor(key) {
   return counties.filter((_, i) => $(key + i).checked);
@@ -208,8 +228,9 @@ function settings() {
     sites: countiesFor("s"),
     locks: locks.slice(),
     metric: $("metric").value,
-    speed: +$("speed").value,
-    threshold: +$("threshold").value,
+    speed: quantity("speed"),
+    speedUnit: $("speedUnit").value,
+    threshold: quantity("threshold"),
     count: +$("count").value,
     inbound: $("direction").value === "in",
     objective: $("objective").value,
@@ -533,11 +554,10 @@ function update() {
   lockList();
   syncAges();
   $("mix").hidden = $("population").value !== "mix";
-  $("speedLabel").hidden = $("metric").value !== "min";
-  $("speed").disabled = step !== 3 || $("speedLabel").hidden;
+  syncUnits();
   for (const input of $("mix").querySelectorAll("input"))
     input.disabled = step !== 2 || $("mix").hidden;
-  $("units").textContent = "(" + $("metric").value + ")";
+
   if (step === 1) {
     furthest = 1;
     stopRoads();
@@ -553,6 +573,20 @@ $("settings").onchange = (e) => {
   }
   if (!ready) return;
   if (id === "preset") defaults();
+  if (id === "metric" && $("threshold").value) {
+    const next = $("metric").value;
+    const old = config.metric;
+    const kmh = quantity("speed") * ($("speedUnit").value === "mph" ? KM_PER_MILE : 1);
+    const factor = unit => unit === "mi" ? KM_PER_MILE : unit === "min" ? kmh / 60 : 1;
+    if (kmh > 0 || (old !== "min" && next !== "min")) {
+      const value = quantity("threshold") * factor(old) / factor(next);
+      setQuantity("threshold", value);
+    }
+  }
+  if (id === "speedUnit" && $("speed").value) {
+    const mph = $("speedUnit").value === "mph";
+    setQuantity("speed", mph ? quantity("speed") / KM_PER_MILE : quantity("speed") * KM_PER_MILE);
+  }
   if ($("ages").contains(e.target)) $("population").value = "bands";
   if (id === "population" && $("population").value === "bands")
     for (const input of $("ages").querySelectorAll("input"))
@@ -562,12 +596,13 @@ $("settings").onchange = (e) => {
     $("direction").value = hospital ? "in" : "out";
     $("objective").value = hospital ? "coverage" : "median";
     $("metric").value = hospital ? "min" : "km";
-    $("threshold").value = hospital ? 30 : 50;
+    setQuantity("threshold", hospital ? 30 : 50);
   }
   if (id === "count") preferredCount = +$("count").value || 3;
   update();
 };
 $("settings").oninput = (e) => {
+  converted.delete(e.target.id);
   if (e.target.type === "number" && ready) dirty();
 };
 $("settings").onsubmit = (e) => {
@@ -872,7 +907,7 @@ function show(index) {
     previous = layouts[index - 1];
   const method = config.method === "road" ? "by road" : "in a straight line";
   const unit = config.metric;
-  const limit = config.threshold + " " + unit;
+  const limit = displayValue(config.threshold) + " " + unit;
   const subject = config.scenario === "delivery" ? "delivery hub" : noun(1);
   const population = config.measure === "bands" || labels[config.measure];
   const target =
@@ -985,7 +1020,7 @@ function show(index) {
   $("metrics").textContent = [
     config.demandLabel,
     config.method === "road" ? "Road network" : "Straight-line",
-    limit + (unit === "min" ? " at " + config.speed + " km/h" : ""),
+    limit + (unit === "min" ? " at " + displayValue(config.speed) + " " + (config.speedUnit || "km/h") : ""),
     row.unreachable > 0.000001 ? percent(row.unreachable) + " unreachable" : "",
   ]
     .filter(Boolean)
@@ -1429,6 +1464,7 @@ function studyUrl() {
     weights: Object.keys(labels).map(key => config.weights[key] ?? 1),
     count: config.count, metric: config.metric, method: config.method,
     threshold: config.threshold, speed: config.metric === "min" ? config.speed : 35,
+    speedUnit: config.metric === "min" ? config.speedUnit : "km/h",
     objective: config.objective, direction: config.inbound ? "in" : "out",
     locks: config.locks.map(i => tracts[i].id),
     layout: layouts[selected].chosen.length, layer: $("layer").value,
@@ -1468,7 +1504,10 @@ function restoreStudy(s) {
     $("s" + i).checked = !!(byName.get(name) & 2);
   });
   for (const key of ["preset", "kind", "population", "count", "metric",
-    "threshold", "speed", "objective", "direction", "layer"]) $(key).value = s[key];
+    "objective", "direction", "layer"]) $(key).value = s[key];
+  $("speedUnit").value = s.speedUnit || "km/h";
+  setQuantity("threshold", s.threshold);
+  setQuantity("speed", s.speed);
   for (const key of ["ages", "income"])
     for (const box of $(key).querySelectorAll("input"))
       box.checked = s[key].includes(+box.value);

@@ -156,6 +156,7 @@
                 ><label
                   >Units<select id="metric">
                     <option>km</option>
+                    <option value="mi">mi (miles)</option>
                     <option>min</option>
                   </select></label
                 >
@@ -178,8 +179,10 @@
                     required
                     id="threshold"
                     value="50" /></label
-                ><label id="speedLabel" hidden
-                  >Speed (km/h)<input
+                >
+              </div>
+              <div class="pair" id="speedLabel" hidden>
+                <label>Speed <span id="speedUnits">(km/h)</span><input
                     type="number"
                     min="1"
                     max="150"
@@ -188,6 +191,10 @@
                     id="speed"
                     value="35"
                 /></label>
+                <label>Speed unit<select id="speedUnit">
+                  <option>km/h</option>
+                  <option>mph</option>
+                </select></label>
               </div>
               <label
                 >Objective<select id="objective">
@@ -432,7 +439,7 @@
       </p>
       <p>
         Road distances follow directed roads. Minutes use the selected distance
-        divided by a constant speed. The mean covers reachable demand. Coverage
+        divided by a constant speed. Choose km or mi for distance, or min for time at a speed in km/h or mph. One mile equals 1.609344 km. The mean covers reachable demand. Coverage
         and the 90th percentile include unreachable demand. The solver penalizes
         an unreachable trip at twice the largest finite trip plus one unit.
       </p>

@@ -301,3 +301,35 @@ assert.equal(packageFor(["36061"]), undefined);
 assert.equal(packageFor(["06001"]), "bay");
 const metro = { ...schools, region: "nyc", counties: nyc.ids.map(id => id + "3") };
 assert.deepEqual(links.decode(links.encode(metro)), metro);
+
+// Keep site selection, coverage and road evaluations invariant under conversion.
+const mile = 1.609344;
+for (const method of ["direct", "road"]) {
+  for (const objective of ["median", "coverage"]) {
+    const trials = [0, 10 * mile, 12 * mile, 0];
+    const run = (metric, threshold, speed, speedUnit) =>
+      solve(pair, trials, { ...example, method, objective, metric, threshold, speed, speedUnit })[0];
+    const km = run("km", 10 * mile);
+    const mi = run("mi", 10);
+    assert.deepEqual(mi.chosen, km.chosen);
+    assert.equal(mi.coverage, km.coverage);
+    assert.equal(mi.p90, km.p90 / mile);
+    assert.equal(mi.mean, km.mean / mile);
+    assert.equal(mi.records[1].d, km.records[1].d / mile);
+    if (method === "direct") {
+      assert.equal(mi.onRoads.mean, 5);
+      assert.equal(mi.onRoads.coverage, 1);
+    }
+    const timed = run("min", 20, 30, "mph");
+    assert.deepEqual(timed, run("min", 20, 30 * mile, "km/h"));
+    if (method === "road") {
+      assert.equal(timed.coverage, 1);
+      assert.equal(run("min", 19, 30, "mph").coverage, 0.5);
+    }
+  }
+}
+for (const state of [{...schools, metric:"mi", threshold:7.5},
+  {...schools, speedUnit:"mph", speed:30.5}])
+  assert.deepEqual(links.decode(links.encode(state)), state);
+assert.equal(links.encode({...schools, speedUnit:"km/h"}), links.encode(schools));
+console.log("Miles, mph, shared links and legacy units passed");
