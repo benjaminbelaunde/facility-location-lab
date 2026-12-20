@@ -55,6 +55,11 @@ function createDatasets(search, extra = {}) {
       notes: "IBGE 2022 districts represent demand and candidate sites at one interior point per district. Age unallocated is the difference between the population total and published age counts. It is excluded from age-specific presets. Household counts use occupied private dwellings. Two districts without reported counts are omitted.",
       area: "municipality", areas: "municipalities", zone: "district", division: "state",
       catalog: "br/2022-v1/catalog.json", directory: "br/2022-v1/",
+      roads: {
+        manifest: "br/network.json",
+        base: "https://raw.githubusercontent.com/benjaminbelaunde/facility-location-lab/",
+        branch: "br-road-data",
+      },
       ages: [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70],
       unallocated: true, households: true, homesLabel: "Occupied private dwellings",
       presets: {

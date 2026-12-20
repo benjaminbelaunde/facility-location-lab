@@ -178,6 +178,10 @@ function configureCountry() {
   $("region").value = Object.keys(packages)[0];
   if (isUS) return;
   if (country.homesLabel) $("population").querySelector('[value="homes"]').text = country.homesLabel;
+  if (country.roads?.branch) {
+    $("roadArchive").href = "https://github.com/benjaminbelaunde/facility-location-lab/tree/" + country.roads.branch;
+    $("roadIntro").textContent = "For " + country.name + ", the browser downloads OpenStreetMap road tiles";
+  }
   if (!country.roads) {
     $("roadNotes").textContent = "This dataset uses straight-line distances. Times use the selected speed without road detours or traffic.";
     $("experimentNotes").hidden = true;

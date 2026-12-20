@@ -43,7 +43,7 @@ function tilePlan(tracts, config, manifest) {
   if (!files.length)
     return {
       error:
-        "No road segments in this area. Choose nearby areas or use straight-line distances.",
+        "No road segments near the selected points. Use straight-line distances or change the study area.",
     };
   if (bytes > 40000000 || files.length > 160)
     return {

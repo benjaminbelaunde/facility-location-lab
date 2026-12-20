@@ -20,7 +20,13 @@ The 10,696 included districts contain 203,080,756 people and 72,522,372 occupied
 
 ## Interpretation
 
-A district supplies one demand point and one candidate location. Some municipalities have just one district, so a single-municipality analysis can show zero modeled distance by construction. For those places, select surrounding municipalities for a regional comparison. Points are geometric proxies. They do not represent building sites or population-weighted centers. Large rural districts can distort access estimates. Boundaries are simplified for display. Small detached parts may be omitted. Only straight-line distance is enabled. Minutes use a constant speed. This release includes no income classification.
+A district supplies one demand point and one candidate location. Some municipalities have just one district, so a single-municipality analysis can show zero modeled distance by construction. For those places, select surrounding municipalities for a regional comparison. Points are geometric proxies. They do not represent building sites or population-weighted centers. Large rural districts can distort access estimates. Boundaries are simplified for display. Small detached parts may be omitted. Choose road-network or straight-line distances. Minutes use a constant speed. This release includes no income classification.
+
+## Road routing
+
+Leave **Prepare roads during Step 2** checked in Geography. After selecting municipalities, the browser downloads compressed road tiles from the [Brazil road archive](https://github.com/benjaminbelaunde/facility-location-lab/tree/br-road-data). The [routing engine](../network/README.md) uses directed OpenStreetMap roads. The colored map represents assignments by district. It does not draw individual streets.
+
+Each district uses one reference point. A point with no suitable junction within 3 km stays unmatched. Disconnected routes count as unreachable demand. Long detours beyond the tile margin, ferries, traffic and turn restrictions can affect real access. Use straight-line mode when roads are unavailable or the selection exceeds the browser limits. Previously shared straight-line studies retain their distance method. Switch to Road network in Logistics to rerun them.
 
 ## Sources and rebuild
 

@@ -15,6 +15,12 @@ node network/test.js
 node test.js
 ```
 
+## Brazil
+
+Use the same manual workflow with **country** set to **BR**. The five [Geofabrik Brazil extracts](https://download.geofabrik.de/south-america/brazil.html) listed in brazil.txt are processed separately. To retry individual regions, set brazil_regions to a JSON array of names. The [br-road-data branch](https://github.com/benjaminbelaunde/facility-location-lab/tree/br-road-data) starts with DATA.md as its README. Completed regions are skipped on subsequent runs.
+
+Run `node network/index.js BR` to generate the catalog pinned to the archive commit. It requires all five regions and supports both positive and negative tile latitudes. Each tile can contain multiple regional fragments. The router merges their shared OSM node IDs. Brazil uses municipality codes for eligibility and IBGE district reference points for routing. The offline audit `node network/test-br.js` checks municipality download plans and all presets. Add `--live` to download each preset's real road data and run the WebAssembly routing and optimization checks with Node 22 or newer.
+
 ## Data format and assumptions
 
 Files are half-degree tiles named by floor of twice the start longitude and latitude. Every fragment uses gzip and little-endian 32-bit words. Three header words hold magic 0x314c4c46, vertex count and edge count. Vertices contain the low and high words of an OSM node ID and signed longitude and latitude in ten-millionths of a degree. Each edge stores two local vertex indexes and a packed value. Its upper 30 bits give distance in decimeters. Its low bits indicate both directions (0), forward (1) or reverse (2).

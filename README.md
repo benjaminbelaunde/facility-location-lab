@@ -60,7 +60,7 @@ After updating the road data or solver, run `node build-example.js` to regenerat
 
 ## International datasets
 
-[Open Brazil](https://facility-location-lab.vercel.app/?lab&country=BR) to explore all 5,570 municipalities in the IBGE 2022 census, starting with São Paulo. Districts represent demand and candidate sites. Brazil supports population, age groups and occupied private dwellings with straight-line distances. Road routing and income filters are currently U.S. features. See [Brazil data and limitations](brazil/README.md) and the [national district table](brazil/districts-2022.csv).
+[Open Brazil](https://facility-location-lab.vercel.app/?lab&country=BR) to explore all 5,570 municipalities in the IBGE 2022 census, starting with São Paulo. Districts represent demand and candidate sites. Brazil supports population, age groups and occupied private dwellings. Compare straight-line distances with [Brazilian road routes](https://github.com/benjaminbelaunde/facility-location-lab/tree/br-road-data). Income filters are currently available in the U.S. only. See [Brazil data and limitations](brazil/README.md) and the [national district table](brazil/districts-2022.csv).
 
 The public Lab covers the United States and Brazil. The [country data guide](COUNTRIES.md) describes how to add another census geography, local age bands, optional socioeconomic filters and road tiles. The same browser solver runs every dataset.
 

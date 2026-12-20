@@ -51,7 +51,7 @@ async function graph(plan, progress) {
         let idx = lookup.get(id);
         if (idx === undefined) {
           if (n >= limit)
-            throw Error("Too many junctions. Select fewer counties.");
+            throw Error("Too many junctions. Select fewer areas.");
           idx = n++;
           lookup.set(id, idx);
           longitude[idx] = data[p + 2];
@@ -175,7 +175,7 @@ function matrix(engine, graph, csr, vertices, progress) {
       origins.set(v, i);
     }
   });
-  if (origins.size === 0) throw Error("No tracts matched the road network.");
+  if (origins.size === 0) throw Error("No study points matched the road network.");
   let count = 0;
   for (const [v, i] of origins) {
     engine.route(graph.n, graph.m, v, origins.size);
