@@ -1,0 +1,5 @@
+sudeste
+sul
+centro-oeste
+nordeste
+norte

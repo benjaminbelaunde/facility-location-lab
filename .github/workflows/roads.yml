@@ -2,6 +2,11 @@ name: Build road tiles
 on:
   workflow_dispatch:
     inputs:
+      country:
+        type: choice
+        options: [US, BR]
+        default: US
+        description: Brazil uses its own five regions and ignores US batches
       batches:
         type: string
         description: 'JSON list of space-separated state groups. Existing states are skipped.'
@@ -17,7 +22,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        states: ${{ fromJSON(inputs.batches) }}
+        states: ${{ fromJSON(inputs.country == 'BR' && '["sudeste","sul","centro-oeste","nordeste","norte"]' || inputs.batches) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,4 +30,5 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libosmium2-dev osmium-tool
       - run: bash network/build.sh
         env:
+          COUNTRY: ${{ inputs.country }}
           STATES: ${{ matrix.states }}

@@ -1,6 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 root=$PWD
+branch=road-data
+source_base=https://download.geofabrik.de/north-america/us
+regions=states.txt
+if [[ ${COUNTRY:-US} == BR ]]; then
+  branch=br-road-data
+  source_base=https://download.geofabrik.de/south-america/brazil
+  regions=brazil.txt
+fi
 g++ -O3 -std=c++17 network/build.cpp -lz -pthread -o "$RUNNER_TEMP/assemble"
 work="$RUNNER_TEMP/roads"
 mkdir -p "$work"
@@ -11,18 +19,18 @@ git config user.name 'github-actions[bot]'
 git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
 auth=$(git -C "$root" config --get http.https://github.com/.extraheader)
 git config http.https://github.com/.extraheader "$auth"
-git fetch -q --depth=1 origin road-data
-git checkout -q -b road-data FETCH_HEAD
+git fetch -q --depth=1 origin "$branch"
+git checkout -q -b "$branch" FETCH_HEAD
 failed=0
 for state in $STATES; do
-  grep -Fxq -- "$state" "$root/network/states.txt"
+  grep -Fxq -- "$state" "$root/network/$regions"
   if test -s "$state/index.json"; then continue; fi
   echo "Preparing $state"
   mkdir -p "$state"
   cd "$work/$state"
   if ! curl --connect-timeout 20 -fsSL --retry 3 --retry-all-errors --max-time 3600 \
     --speed-limit 8192 --speed-time 90 --output "$RUNNER_TEMP/source.pbf" \
-    -w '%{url_effective}\n' "https://download.geofabrik.de/north-america/us/$state/$state-latest.osm.pbf" > source.txt; then
+    -w '%{url_effective}\n' "$source_base/$state/$state-latest.osm.pbf" > source.txt; then
     echo "::warning::Unavailable extract for $state"
     failed=$((failed+1))
     cd ..
@@ -31,16 +39,16 @@ for state in $STATES; do
   fi
   osmium tags-filter "$RUNNER_TEMP/source.pbf" w/highway=motorway,trunk,primary,secondary,tertiary,motorway_link,trunk_link,primary_link,secondary_link,tertiary_link,residential,living_street,unclassified -o "$RUNNER_TEMP/roads.pbf" --overwrite
   "$RUNNER_TEMP/assemble" "$RUNNER_TEMP/roads.pbf"
-  gzip -n -6 -- *.net
+  printf "%s\0" ./*.net | xargs -0 gzip -n -6 --
   python3 -c 'import json,glob,os;print(json.dumps({x.split(".")[0]:os.path.getsize(x) for x in glob.glob("*.net.gz")}))' > index.json
   cd ..
   du -sh "$state"
   git add "$state"
   git commit -q -m "Package public driving roads in $state"
   for attempt in {1..10}; do
-    git fetch -q origin road-data
-    git rebase -q origin/road-data
-    if git push -q origin HEAD:road-data; then break; fi
+    git fetch -q origin "$branch"
+    git rebase -q "origin/$branch"
+    if git push -q origin "HEAD:$branch"; then break; fi
     if test "$attempt" = 10; then exit 1; fi
     sleep 4
   done
