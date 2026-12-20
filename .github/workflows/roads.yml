@@ -7,6 +7,10 @@ on:
         options: [US, BR]
         default: US
         description: Brazil uses its own five regions and ignores US batches
+      brazil_regions:
+        type: string
+        description: JSON list of Brazilian regions to prepare
+        default: '["sudeste","sul","centro-oeste","nordeste","norte"]'
       batches:
         type: string
         description: 'JSON list of space-separated state groups. Existing states are skipped.'
@@ -22,12 +26,16 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        states: ${{ fromJSON(inputs.country == 'BR' && '["sudeste","sul","centro-oeste","nordeste","norte"]' || inputs.batches) }}
+        states: ${{ fromJSON(inputs.country == 'BR' && inputs.brazil_regions || inputs.batches) }}
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: network
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libosmium2-dev osmium-tool
+      - name: Install road tools from Ubuntu
+        run: |
+          options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${options[@]}" update -qq
+          sudo apt-get "${options[@]}" install -y -qq libosmium2-dev osmium-tool
       - run: bash network/build.sh
         env:
           COUNTRY: ${{ inputs.country }}
