@@ -333,3 +333,4 @@ for (const state of [{...schools, metric:"mi", threshold:7.5},
   assert.deepEqual(links.decode(links.encode(state)), state);
 assert.equal(links.encode({...schools, speedUnit:"km/h"}), links.encode(schools));
 console.log("Miles, mph, shared links and legacy units passed");
+require("./test-countries.js").test();

@@ -96,7 +96,7 @@ function preset() {
   $("layer").value = hospital ? "gaps" : "areas";
   $("population").value = hospital
     ? "older"
-    : activePack === "bay"
+    : isUS && activePack === "bay"
       ? "study"
       : "homes";
   $("objective").value = hospital ? "coverage" : "median";
@@ -105,7 +105,8 @@ function preset() {
   setQuantity("threshold", hospital ? 30 : 50);
   $("mix").hidden = true;
   syncUnits();
-  if ($("preset").value === "general") $("population").value = "bands";
+  if ($("preset").value === "general") $("population").value = ageNames.length ? "bands" : "population";
+  if (!available[$("population").value]) $("population").value = "population";
 }
 function countiesFor(key) {
   return counties.filter((_, i) => $(key + i).checked);
@@ -120,7 +121,7 @@ function lockList() {
         '">' +
         tracts[i].county +
         " " +
-        tracts[i].id.slice(5) +
+        zoneLabel(tracts[i]) +
         " ×</button>",
     )
     .join(" ");
@@ -131,7 +132,7 @@ function toggle(i) {
   else {
     if (!countiesFor("s").includes(tracts[i].county) || locks.length >= 10) {
       $("status").textContent =
-        "Check eligible counties and the 10-site limit.";
+        "Check eligible areas and the 10-site limit.";
       return;
     }
     locks.push(i);
@@ -155,14 +156,53 @@ document.body.className = example ? "example" : "workspace";
 $(example ? "introLink" : "labLink").setAttribute("aria-current", "page");
 $("controls").hidden = $("steps").hidden = example;
 $("launch").hidden = !example;
-const ageNames = ["Under 20", "20–39", "40–59", "60–74", "75+"];
-const incomeNames = [
-  "Under $50k",
-  "$50k to <$100k",
-  "$100k to <$150k",
-  "$150k or more",
-  "Unknown",
-];
+const ageNames = country.ages.map((start, i) =>
+  !i && country.ages.length > 1 ? "Under " + country.ages[1]
+    : i === country.ages.length - 1 ? start + "+" : start + "–" + (country.ages[i+1] - 1));
+const incomeNames = country.indicator?.labels ?? ["All"];
+const available = {
+  population: true, homes: country.households, older: country.ages.includes(60),
+  young: country.ages.includes(20) && country.ages.includes(40),
+  study: isUS, bands: !!ageNames.length, mix: true,
+};
+function configureCountry() {
+  for (const d of Object.values(datasets.registry))
+    $("country").add(new Option(d.name, d.code));
+  $("country").value = country.code;
+  $("countryLabel").hidden = $("country").options.length === 1;
+  $("country").onchange = () => location.assign("?lab&country=" + $("country").value);
+  $("labLink").href = labPath;
+  $("region").replaceChildren(...Object.entries(packages).map(([key,p]) =>
+    new Option(p.name,key)), $("custom"));
+  $("region").value = Object.keys(packages)[0];
+  if (isUS) return;
+  $("areaHelp").textContent = "Select " + country.areas + " on the map or in the list.";
+  $("areaHeading").textContent = country.areas[0].toUpperCase() + country.areas.slice(1);
+  $("browse").textContent = "Search cities & " + country.areas;
+  $("pickerHelp").textContent = "Select whole " + country.areas + " for this study.";
+  $("query").placeholder = "City, " + country.area + " or code";
+  $("query").setAttribute("aria-label", $("query").placeholder);
+  $("state").setAttribute("aria-label", country.division);
+  $("state").options[0].text = "All " + country.division + "s";
+  $("prepare").textContent = "Use these " + country.areas + " →";
+  $("matches").textContent = "Loading areas…";
+  $("income").hidden = $("indicatorHelp").hidden = !country.indicator;
+  if (country.indicator) {
+    $("income").querySelector("legend").textContent = country.indicator.name;
+    $("indicatorHelp").textContent = country.indicator.help;
+  }
+  for (const option of $("population").options)
+    option.hidden = option.disabled = !available[option.value];
+  $("preset").querySelector('[value="health"]').disabled = !available.older;
+  for (const key of Object.keys(labels)) {
+    $("w"+key).parentElement.hidden = !available[key];
+    if (!available[key]) $("w"+key).value = 0;
+  }
+  $("dataNotes").textContent = country.notes;
+  $("bayNotes").hidden = true;
+  $("dataSource").textContent = $("sources").textContent = country.source;
+}
+configureCountry();
 function filters(id, names) {
   names.forEach((name, i) => {
     const label = document.createElement("label");
@@ -187,15 +227,15 @@ function defaults() {
 }
 function syncAges() {
   const measure = $("population").value;
-  $("ages").hidden = ["homes", "mix"].includes(measure);
+  $("ages").hidden = !ageNames.length || ["homes", "mix"].includes(measure);
   $("ageHelp").hidden = measure !== "study";
   if (measure === "bands") return;
   for (const box of $("ages").querySelectorAll("input")) {
     box.checked =
       measure === "older"
-        ? +box.value >= 3
+        ? country.ages[+box.value] >= 60
         : ["study", "young"].includes(measure)
-          ? +box.value === 1
+          ? country.ages[+box.value] >= 20 && country.ages[+box.value] < 40
           : true;
   }
 }
@@ -203,7 +243,7 @@ function areaName() {
   const chosen = [...new Set([...config.area, ...config.sites])];
   if (chosen.length === counties.length)
     return $("region").selectedOptions[0].text;
-  return chosen.length === 1 ? chosen[0] : chosen.length + " selected counties";
+  return chosen.length === 1 ? chosen[0] : chosen.length + " selected " + country.areas;
 }
 function settings() {
   const key = $("population").value,
@@ -213,11 +253,12 @@ function settings() {
     key === "bands"
       ? "Ages " + ageBands.map((i) => ageNames[i]).join(", ")
       : $("population").selectedOptions[0].text;
-  if (incomeBands.length !== 5)
+  if (incomeBands.length !== incomeNames.length)
     demandLabel +=
-      " · Tract median income: " +
+      " · " + country.indicator.name + " · " +
       incomeBands.map((i) => incomeNames[i]).join(", ");
   return {
+    country: country.code, datasetVersion: country.version,
     region,
     scenario: $("kind").value,
     demandLabel,
@@ -317,7 +358,7 @@ function startRoads() {
       "Roads ready · " +
         (cached ? "saved on this device" : sizeLabel(plan)) +
         (missing
-          ? " · " + countLabel(missing, "tract") + " without a road match"
+          ? " · " + countLabel(missing, country.zone) + " without a road match"
           : ""),
     );
     syncRun();
@@ -410,7 +451,7 @@ function dirty() {
   const count = tracts.filter((t) => config.area.includes(t.county)).length;
   let error =
     !count || !eligible
-      ? "Choose at least one demand county and one eligible site county."
+      ? "Choose at least one demand area and one eligible site area."
       : "";
   if (step === 1) {
     plan = planFor(config);
@@ -426,13 +467,13 @@ function dirty() {
   $("location").textContent =
     step === 1 ? $("region").selectedOptions[0].text : areaName();
   $("mapTitle").textContent =
-    step === 1 ? "County selection" : "Demand intensity";
+    step === 1 ? areaTitle + " selection" : "Demand intensity";
   $("hint").textContent =
     step === 1
-      ? "Select a county to include or exclude it"
+      ? "Select a " + country.area + " to include or exclude it"
       : step === 2
-        ? "Select a tract to inspect demand"
-        : "Select a tract to lock a site";
+        ? "Select a " + country.zone + " to inspect demand"
+        : "Select a " + country.zone + " to lock a site";
   $("metrics").textContent = "";
   $("liveTotal").textContent = "";
   profile = null;
@@ -441,15 +482,15 @@ function dirty() {
     $("title").textContent =
       n +
       " demand " +
-      (n === 1 ? "county" : "counties") +
+      (n === 1 ? country.area : country.areas) +
       " · " +
       countLabel(eligible, "candidate site");
     $("answer").textContent =
-      countLabel(count, "tract") + " in the demand area. " + roadInfo;
+      countLabel(count, country.zone) + " in the demand area. " + roadInfo;
   } else {
     try {
       if (!config.incomeBands.length)
-        throw Error("Select at least one income category.");
+        throw Error("Select at least one category.");
       if (config.measure === "bands" && !config.ageBands.length)
         throw Error("Select at least one age group.");
       if (
@@ -474,7 +515,7 @@ function dirty() {
               config.measure === "homes" ? "household" : "resident",
             )) +
         " across " +
-        countLabel(profile.demand.length, "tract");
+        countLabel(profile.demand.length, country.zone);
     $("title").textContent = description;
     $("liveTotal").textContent = description;
     $("answer").textContent = config.demandLabel;
@@ -483,7 +524,7 @@ function dirty() {
       config.method === "road"
         ? roadInfo
         : !plan.error
-          ? "Straight-line distances use tract reference points."
+          ? "Straight-line distances use zone reference points."
           : roadInfo;
     $("goal").textContent =
       config.objective === "median"
@@ -649,6 +690,7 @@ async function compare(both = false, shared = null) {
         ? { package: activePack }
         : {
             version: plan.version,
+            base: plan.base,
             tiles: plan.files.map(([name, bytes, revision = plan.version]) => ({
               name,
               bytes,
@@ -726,16 +768,17 @@ async function load(shared = null) {
     ]);
     if (!example) {
       await demographics(rows, signal);
-      if (!pack && !networkIndex)
-        networkIndex = await fetch("network.json", { signal })
+      if (!pack && !networkIndex && country.roads)
+        networkIndex = await fetch(country.roads.manifest, { signal })
           .then((r) => r.json())
           .catch(() => null);
-      if (!pack) await includePublishedStates(networkIndex, rows, signal);
+      if (!pack && isUS) await includePublishedStates(networkIndex, rows, signal);
+      if (!isUS && networkIndex) networkIndex.base = country.roads.base;
     }
     if (id !== generation) return;
     activePack = pack;
     tracts = rows;
-    if (region === "custom" || !bounds[region]) {
+    if (!isUS || region === "custom" || !bounds[region]) {
       bounds[region] = fitRegion(rows);
       cities[region] = [];
     }
@@ -752,7 +795,7 @@ async function load(shared = null) {
       show(layouts.length - 1);
       return;
     }
-    $("population").options[0].disabled = pack !== "bay";
+    $("population").options[0].disabled = !isUS || pack !== "bay";
     $("method").value = pack ? "road" : "direct";
     $("method").disabled = $("direction").disabled = !pack;
     defaults();
@@ -760,7 +803,7 @@ async function load(shared = null) {
     $("count").max = capacity;
     $("count").value = Math.min(capacity, preferredCount);
     $("counties").innerHTML =
-      "<div>County <span>Demand</span><span>Sites</span></div>" +
+      "<div>" + areaTitle + " <span>Demand</span><span>Sites</span></div>" +
       counties
         .map(
           (c, i) =>
@@ -872,7 +915,7 @@ function renderExperiment(row, index) {
         label +
         " — " +
         sites
-          .map((j) => tracts[j].county + " tract " + tracts[j].id.slice(5))
+          .map((j) => tracts[j].county + " " + country.zone + " " + zoneLabel(tracts[j]))
           .join(", ");
       $("changes").append(line);
     }
@@ -887,8 +930,8 @@ function show(index) {
   if (!example) $("status").textContent = "";
   $("mapTitle").textContent = areaName();
   $("hint").textContent = example
-    ? "Select a tract for details · Drag to pan"
-    : "Select a tract for details or to lock a site";
+    ? "Select a " + country.zone + " for details · Drag to pan"
+    : "Select a " + country.zone + " for details or to lock a site";
   $("compareRoad").hidden = example || !!plan?.error || !!alternate;
   $("compareRoad").disabled = !!task && !task.roads;
   if (!example && !alternate && !plan?.error)
@@ -899,7 +942,7 @@ function show(index) {
   if (!example)
     $("availability").textContent =
       config.method === "direct"
-        ? "Straight-line distances between tracts."
+        ? "Straight-line distances between zones."
         : "Directed road distances from OpenStreetMap.";
   selected = index;
   const row = layouts[index],
@@ -1088,7 +1131,7 @@ function inspectTract(i) {
   const assigned = record ? layout.chosen.indexOf(record.assigned) : -1;
   $("tip").hidden = true;
   $("detail").hidden = false;
-  $("tractName").textContent = t.county + " · Tract " + t.id.slice(5);
+  $("tractName").textContent = t.county + " · " + (isUS ? "Tract" : country.zone) + " " + zoneLabel(t);
   const trip = preview
     ? tractDemand(i)
     : !record
@@ -1101,13 +1144,13 @@ function inspectTract(i) {
     " · " +
     t.population.toLocaleString() +
     " residents · " +
-    t.older.toLocaleString() +
-    " aged 60+";
-  if (!example)
+    (available.older ? t.older.toLocaleString() + " aged 60+" : country.zone + " " + zoneLabel(t));
+  if (!example && country.indicator)
     $("facts").textContent +=
       " · " +
-      (t.income
-        ? "$" + t.income.toLocaleString("en-US") + " median household income"
+      (!isUS ? country.indicator.name + " · " + incomeNames[t.incomeBand]
+        : t.income != null
+        ? t.income.toLocaleString(country.locale, {style:"currency", currency:country.indicator.currency, maximumFractionDigits:0}) + " median household income"
         : "Median income unavailable");
   $("lock").hidden = example || step !== 3;
   if ($("lock").hidden) return;
@@ -1302,7 +1345,7 @@ function draw() {
       $("tip").textContent =
         t.county +
         " · " +
-        (step === 1 ? "Click to toggle county" : tractDemand(i));
+        (step === 1 ? "Click to toggle " + country.area : tractDemand(i));
       return;
     }
     $("tip").textContent =
@@ -1316,8 +1359,7 @@ function draw() {
           : "Unreachable"
         : "Outside demand area") +
       " · " +
-      t.older.toLocaleString() +
-      " aged 60+" +
+      (available.older ? t.older.toLocaleString() + " aged 60+" : t.population.toLocaleString() + " residents") +
       (t.site ? "" : " · Ineligible site");
   };
   position();
@@ -1439,8 +1481,11 @@ $("close").onclick = () => $("info").close();
 $("save").onclick = () => {
   const output = {
     app: "Facility Location Lab",
+    country: country.code, datasetVersion: country.version, source: country.source,
+    ageGroups: ageNames, indicator: country.indicator ?? null,
+    areaIds: config.countyIds,
     config,
-    tractIds: tracts.map((t) => t.id),
+    [isUS ? "tractIds" : "zoneIds"]: tracts.map((t) => t.id),
     layouts,
     alternate,
   };
@@ -1448,20 +1493,20 @@ $("save").onclick = () => {
   link.href = URL.createObjectURL(
     new Blob([JSON.stringify(output)], { type: "application/json" }),
   );
-  link.download = "facility-location-lab-" + region + ".json";
+  link.download = "facility-location-lab-" + (isUS ? "" : country.code + "-") + region + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
 function studyUrl() {
-  const code = new Map(tracts.map(t => [t.id.slice(0, 5), t.county]));
+  const code = new Map(tracts.map(t => [areaId(t), t.county]));
   const state = {
     region, counties: config.countyIds.map(id => id +
       (Number(config.area.includes(code.get(id))) + 2 * Number(config.sites.includes(code.get(id))))),
     preset: example ? config.scenario : $("preset").value,
     kind: config.scenario, population: config.measure,
     ages: config.ageBands || [1], income: config.incomeBands || [0, 1, 2, 3, 4],
-    weights: Object.keys(labels).map(key => config.weights[key] ?? 1),
+    weights: Object.keys(labels).map(key => config.weights[key] ?? (available[key] ? 1 : 0)),
     count: config.count, metric: config.metric, method: config.method,
     threshold: config.threshold, speed: config.metric === "min" ? config.speed : 35,
     speedUnit: config.metric === "min" ? config.speedUnit : "km/h",
@@ -1470,7 +1515,7 @@ function studyUrl() {
     layout: layouts[selected].chosen.length, layer: $("layer").value,
     both: !!alternate, open: !!alternate && $("contrast").open,
   };
-  return location.origin + location.pathname + "?lab" + studyLinks.encode(state);
+  return location.origin + location.pathname + labPath + studyLinks.encode(state);
 }
 
 $("share").onclick = () => {
@@ -1494,9 +1539,9 @@ $("copyLink").onclick = async () => {
 
 function restoreStudy(s) {
   const check = studyLinks.check;
-  const flags = new Map(s.counties.map(c => [c.slice(0, 5), +c[5]]));
-  const byName = new Map(tracts.map(t => [t.county, flags.get(t.id.slice(0, 5))]));
-  check(s.population !== "study" || activePack === "bay");
+  const flags = new Map(s.counties.map(c => [c.slice(0, -1), +c.at(-1)]));
+  const byName = new Map(tracts.map(t => [t.county, flags.get(areaId(t))]));
+  check(s.population !== "study" || isUS && activePack === "bay");
   const fixed = s.locks.map(id => tracts.findIndex(t => t.id === id && t.site));
   check(fixed.every(i => i >= 0 && (byName.get(tracts[i].county) & 2)));
   counties.forEach((name, i) => {
@@ -1511,7 +1556,7 @@ function restoreStudy(s) {
   for (const key of ["ages", "income"])
     for (const box of $(key).querySelectorAll("input"))
       box.checked = s[key].includes(+box.value);
-  Object.keys(labels).forEach((key, i) => $("w" + key).value = s.weights[i]);
+  Object.keys(labels).forEach((key, i) => $("w" + key).value = available[key] ? s.weights[i] : 0);
   preferredCount = s.count;
   locks = fixed;
   allowRoad = s.method === "road";
@@ -1526,8 +1571,8 @@ function restoreStudy(s) {
 }
 
 function invalidStudy() {
-  history.replaceState(null, "", location.pathname + "?lab");
-  $("region").value = "bay";
+  history.replaceState(null, "", location.pathname + labPath);
+  $("region").value = Object.keys(packages)[0];
   allowRoad = true;
   preferredCount = 3;
   $("preset").value = "general";
@@ -1538,17 +1583,19 @@ function invalidStudy() {
 }
 
 async function start() {
+  if (datasets.requested !== country.code) return invalidStudy();
   if (example || !location.hash) return load();
   try {
     const s = studyLinks.decode(location.hash);
-    const ids = s.counties.map(c => c.slice(0, 5));
+    const ids = s.counties.map(c => c.slice(0, -1));
+    if (s.population === "mix") studyLinks.check(Object.keys(labels).every((key,i) => available[key] || !s.weights[i]));
     if (s.region === "custom") {
-      catalog = await (await resource("us/catalog.json")).json();
+      await loadCatalog();
       studyLinks.check(ids.every(id => Object.hasOwn(catalog, id)) &&
         ids.reduce((n, id) => n + catalog[id].count, 0) <= MAX_TRACTS);
       currentIds = ids.sort();
       $("custom").hidden = false;
-      $("custom").textContent = ids.length === 1 ? countyName(ids[0]) : ids.length + " selected counties";
+      $("custom").textContent = ids.length === 1 ? countyName(ids[0]) : ids.length + " selected " + country.areas;
     } else {
       studyLinks.check(ids.join() === packages[s.region].ids.join());
     }

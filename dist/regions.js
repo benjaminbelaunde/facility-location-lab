@@ -1,50 +1,25 @@
-// Static data is versioned independently of scenario settings.
-const packages = {
-  bay: {
-    name: "San Francisco Bay Area",
-    ids: [
-      "06001",
-      "06013",
-      "06041",
-      "06055",
-      "06075",
-      "06081",
-      "06085",
-      "06095",
-      "06097",
-    ],
-    size: 14109010,
-  },
-  nyc: {
-    name: "New York City – North Jersey",
-    ids: [
-      "34003", "34013", "34017", "34031", "34039",
-      "36005", "36047", "36059", "36061", "36081", "36085", "36119",
-    ],
-    tiled: true,
-  },
-  portland: {
-    name: "Portland – Vancouver",
-    ids: ["41005", "41051", "41067", "53011"],
-    size: 1637275,
-  },
-  denver: { name: "Denver County", ids: ["08031"], size: 217192 },
-  dc: { name: "Washington, DC", ids: ["11001"], size: 273527 },
-};
+const countryData = typeof module === "undefined" ? datasets : require("./countries.js");
+const country = countryData.active;
+const packages = country.presets;
+const isUS = country.code === "US";
+const zoneLabel = t => isUS ? t.id.slice(5) : t.id;
+const areaId = t => t.areaId ?? t.id.slice(0, 5);
+const areaTitle = country.area[0].toUpperCase() + country.area.slice(1);
+const labPath = isUS ? "?lab" : "?lab&country=" + country.code;
 const el = (id) => document.getElementById(id);
 let catalog,
   chosenCounties = new Set(),
   currentIds = [],
   activePack,
   download;
-const MAX_TRACTS = 4000;
+const MAX_TRACTS = countryData.maxZones;
 const countyName = (id) => catalog[id].name + ", " + catalog[id].state;
 const packageFor = (ids) =>
   Object.keys(packages).find(
     (key) => !packages[key].tiled && ids.length && ids.every((id) => packages[key].ids.includes(id)),
   );
 async function resource(path, signal) {
-  const cache = await window.caches?.open("atlas-2023-v2").catch(() => null);
+  const cache = await window.caches?.open(isUS ? "atlas-2023-v2" : "lab-" + country.code + "-" + country.version).catch(() => null);
   const hit = await cache?.match(path).catch(() => null);
   if (hit) return hit;
   const response = await fetch(path, { signal });
@@ -55,6 +30,13 @@ async function resource(path, signal) {
     throw Error("Region download failed. Try again.");
   if (cache) await cache.put(path, response.clone()).catch(() => {});
   return response;
+}
+async function loadCatalog(signal) {
+  if (!catalog) {
+    const raw = await (await resource(country.catalog, signal)).json();
+    catalog = isUS ? raw : countryData.catalogFor(country, raw);
+  }
+  return catalog;
 }
 function search() {
   const normalize = (s) =>
@@ -97,7 +79,7 @@ function search() {
     }),
   );
   if (!matches.length)
-    el("matches").textContent = "No matches. Try a county or change the state.";
+    el("matches").textContent = "No matches. Try another place or region.";
 }
 function selection() {
   const ids = [...chosenCounties],
@@ -119,20 +101,20 @@ function selection() {
   el("prepare").disabled = !count || count > MAX_TRACTS;
   el("estimate").textContent =
     count > MAX_TRACTS
-      ? "Choose up to 4,000 tracts per study. Remove a county to continue."
+      ? "Choose up to 4,000 zones per study. Remove an area to continue."
       : count
         ? count.toLocaleString() +
-          " tracts · " +
+          " " + country.zone + "s · " +
           (bytes / 1000000).toFixed(2) +
           " MB estimated geography · " +
-          (pack ? "Ready-made road distances" : "Check road size in Geography")
-        : "Select one or more counties.";
+          (pack ? "Ready-made road distances" : country.roads ? "Check road size in Geography" : "Straight-line distances")
+        : "Select one or more " + country.areas + ".";
 }
 if (typeof document !== "undefined") {
   el("browse").onclick = async () => {
     el("picker").showModal();
     try {
-      if (!catalog) catalog = await (await resource("us/catalog.json")).json();
+      await loadCatalog();
       if (el("state").options.length === 1) {
         for (const state of [
           ...new Set(Object.values(catalog).map((c) => c.state)),
@@ -147,7 +129,7 @@ if (typeof document !== "undefined") {
       el("query").focus();
     } catch (error) {
       el("matches").textContent =
-        "Could not load the county list. Close and retry.";
+        "Could not load the area list. Close and retry.";
     }
   };
   el("query").oninput = () => {
@@ -168,7 +150,7 @@ if (typeof document !== "undefined") {
     el("custom").textContent =
       currentIds.length === 1
         ? countyName(currentIds[0])
-        : currentIds.length + " selected counties";
+        : currentIds.length + " selected " + country.areas;
     el("region").value = "custom";
     el("picker").close();
     load();
@@ -181,13 +163,23 @@ async function regionalData(region, signal) {
     const all = await (await resource(pack + ".json", signal)).json();
     return { rows: all.filter((t) => ids.includes(t.id.slice(0, 5))), pack };
   }
-  if (!catalog) catalog = await (await resource("us/catalog.json", signal)).json();
+  await loadCatalog(signal);
+  countryData.ensure(ids.length && ids.every(id => Object.hasOwn(catalog,id)) &&
+    ids.reduce((n,id) => n + catalog[id].count, 0) <= MAX_TRACTS, "study area size");
   const rows = [];
   // Limit simultaneous requests and keep the same tract order as custom studies.
   for (let i = 0; i < ids.length; i += 6) {
     const batch = await Promise.all(ids.slice(i, i + 6).map(async id =>
-      (await resource("us/" + id + ".json", signal)).json()
+      (await resource((isUS ? "us/" : country.directory) + id + ".json", signal)).json()
     ));
+    if (!isUS) {
+      batch.forEach((zones, j) => {
+        const id = ids[i + j];
+        countryData.ensure(zones.length === catalog[id].count, "zone count for " + id);
+        for (const z of zones) rows.push(countryData.zone(country, id, catalog[id], z));
+      });
+      continue;
+    }
     const records = batch.flat();
     for (const [id, x, y, population, older, young, homes, paths] of records) {
       rows.push({
@@ -204,6 +196,8 @@ async function regionalData(region, signal) {
       });
     }
   }
+  countryData.ensure(new Set(rows.map(t => t.id)).size === rows.length, "duplicate zone ID");
+  countryData.ensure(new Set(rows.map(t => t.county)).size === ids.length, "ambiguous area names");
   return { rows, pack };
 }
 function fitRegion(rows) {
@@ -213,10 +207,10 @@ function fitRegion(rows) {
     north = -Infinity;
   for (const t of rows) {
     // Unwrap the Aleutian Islands around the antimeridian.
-    if (t.x > 0) t.x -= 360;
+    if (isUS && t.x > 0) t.x -= 360;
     for (const ring of t.paths)
       for (const p of ring) {
-        if (p[0] > 0) p[0] -= 360;
+        if (isUS && p[0] > 0) p[0] -= 360;
         west = Math.min(west, p[0]);
         east = Math.max(east, p[0]);
         south = Math.min(south, p[1]);
@@ -227,6 +221,7 @@ function fitRegion(rows) {
 }
 
 async function demographics(rows, signal) {
+  if (!isUS) return;
   const states = [...new Set(rows.map((t) => t.id.slice(0, 2)))];
   for (const state of states) {
     const data = await (
@@ -237,15 +232,8 @@ async function demographics(rows, signal) {
         const [income, ...bands] = data[t.id];
         t.income = income;
         t.incomeBand =
-          income === null
-            ? 4
-            : income < 50000
-              ? 0
-              : income < 100000
-                ? 1
-                : income < 150000
-                  ? 2
-                  : 3;
+          income === null ? country.indicator.labels.length - 1
+            : country.indicator.cuts.filter(cut => income >= cut).length;
         t.bands = bands;
       }
   }
@@ -255,7 +243,7 @@ function roadPlan(rows, pack, cfg) {
   if (!pack) return null;
   const groups = new Map();
   rows.forEach((t, i) => {
-    const id = t.id.slice(0, 5);
+    const id = areaId(t);
     if (!groups.has(id))
       groups.set(id, {
         county: t.county,

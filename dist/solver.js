@@ -27,12 +27,12 @@ function demandProfile(tracts, config) {
     const total = demand.reduce((sum, i) => sum + value(tracts[i], key), 0);
     totals[key] = total;
     if (!total)
-      throw Error("Select counties with positive demand for each weight.");
+      throw Error("Select areas with positive demand for each weight.");
     for (const i of demand) mass[i] += (weight * value(tracts[i], key)) / total;
   }
   const total = mass.reduce((a, b) => a + b, 0);
   if (!total || !demand.length)
-    throw Error("Choose a population and at least one demand county.");
+    throw Error("Choose a population and at least one demand area.");
   return { mass, total, demand, totals };
 }
 const KM_PER_MILE = 1.609344;
@@ -86,7 +86,7 @@ function solve(tracts, roads, config) {
     locks.some((i) => !candidates.includes(i))
   )
     throw Error(
-      "Check the facility count, locked sites and eligible counties.",
+      "Check the facility count, locked sites and eligible areas.",
     );
   const kmh = config.speedUnit === "mph" ? speed * KM_PER_MILE : speed;
   const scale = metric === "min" ? 60 / kmh : 1;

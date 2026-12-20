@@ -10,7 +10,7 @@ function tilePlan(tracts, config, manifest) {
   for (let i = 0; i < tracts.length; i++) {
     const { x, y, county, id } = tracts[i];
     if (!counties.has(county)) continue;
-    if (!manifest?.covered.includes(id.slice(0, 2)))
+    if (!manifest?.covered.includes(tracts[i].roadKey ?? id.slice(0, 2)))
       return {
         error:
           "Road files are unavailable for this area. You can use straight-line distances.",
@@ -21,7 +21,7 @@ function tilePlan(tracts, config, manifest) {
     north = Math.max(north, y);
     south = Math.min(south, y);
   }
-  const pad = 15 / (111 * Math.cos((north * Math.PI) / 180)),
+  const pad = 15 / (111 * Math.max(0.01, Math.cos((Math.max(Math.abs(south), Math.abs(north)) * Math.PI) / 180))),
     files = [];
   let bytes = 0;
   for (
@@ -43,14 +43,14 @@ function tilePlan(tracts, config, manifest) {
   if (!files.length)
     return {
       error:
-        "No road segments in this area. Choose nearby counties or use straight-line distances.",
+        "No road segments in this area. Choose nearby areas or use straight-line distances.",
     };
   if (bytes > 40000000 || files.length > 160)
     return {
       error:
-        "This road network is too large for one browser run. Select closer counties or use straight-line distances.",
+        "This road network is too large for one browser run. Select closer areas or use straight-line distances.",
     };
-  return { version: manifest.version, files, bytes, indices };
+  return { version: manifest.version, base: manifest.base, files, bytes, indices };
 }
 if (typeof module !== "undefined") module.exports = { tilePlan };
 

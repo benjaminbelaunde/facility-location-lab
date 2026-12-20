@@ -70,6 +70,8 @@ assert.deepEqual(
   ),
   [0, -1],
 );
+const east = { ...graph, longitude: [970000000, 971000000] };
+assert.deepEqual(snap([{ x: 97, y: 30 }], east, buildCSR(engine, east)), [0]);
 const manifest = {
   version: "test",
   covered: ["48"],

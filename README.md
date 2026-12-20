@@ -58,6 +58,10 @@ Run `python3 build-lab.py atlas-age.dat acsdt5y2023-b19013.dat` using ACS 2019â€
 
 After updating the road data or solver, run `node build-example.js` to regenerate the Intro and county blocks. Keep the original row order within each county. Change the browser cache version in regions.js when replacing assets.
 
+## International datasets
+
+The public Lab currently covers the United States. The [country data guide](COUNTRIES.md) describes how to add another census geography, local age bands, optional socioeconomic filters and road tiles. The same browser solver runs every dataset.
+
 ## Regional data
 
 The bundled files are ready to run. Each region uses one JSON array of tracts and a little-endian Float32 matrix in km. Entry i Ã— N + j is the directed distance from tract i to tract j. Infinity represents a missing route. Use the same ordering for both files.

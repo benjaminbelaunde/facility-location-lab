@@ -26,7 +26,7 @@ async function graph(plan, progress) {
   async function load() {
     while (cursor < plan.files.length) {
       const [path, bytes, revision = plan.version] = plan.files[cursor++];
-      const url = dataset + revision + "/" + path;
+      const url = (plan.base || dataset) + revision + "/" + path;
       let data;
       const hit = await cache?.match(url).catch(() => null);
       if (hit) data = await tileBytes(hit, bytes).catch(() => null);
@@ -119,13 +119,16 @@ function buildCSR(engine, graph) {
 function snap(points, graph, csr) {
   const { n, longitude, latitude } = graph;
   const bins = new Map();
+  // Match the continuous longitude interval used by this study.
+  const center = points[0].x;
+  const unwrap = lon => lon + 360 * Math.round((center - lon) / 360);
   const key = (x, y) => x + 16384 * y;
   for (let i = 0; i < n; i++) {
     if (!csr.incoming[i] || csr.start[i] === csr.start[i + 1]) continue;
     const x = longitude[i] / 1e7,
       y = latitude[i] / 1e7;
     const cell = key(
-      Math.floor((x > 0 ? x - 360 : x) * 20),
+      Math.floor(unwrap(x) * 20),
       Math.floor(y * 20),
     );
     let list = bins.get(cell);
@@ -151,7 +154,7 @@ function snap(points, graph, csr) {
         for (const i of list) {
           const lon = longitude[i] / 1e7;
           const d =
-            ((x - (lon > 0 ? lon - 360 : lon)) * scale) ** 2 +
+            ((x - unwrap(lon)) * scale) ** 2 +
             ((y - latitude[i] / 1e7) * 111.32) ** 2;
           if (d < best) {
             best = d;
@@ -204,7 +207,7 @@ async function route(plan, points, progress) {
             await crypto.subtle.digest(
               "SHA-256",
               new TextEncoder().encode(
-                JSON.stringify([plan.version, plan.files, points]),
+                JSON.stringify([plan.base || dataset, plan.version, plan.files, points]),
               ),
             ),
           ),

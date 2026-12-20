@@ -13,6 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&amp;display=swap" />
     <link rel="stylesheet" href="style.css" />
+    <script defer src="countries.js"></script>
     <script defer src="regions.js"></script>
     <script defer src="solver.js"></script>
     <script defer src="network.js"></script>
@@ -53,17 +54,13 @@
             <div id="geo">
               <small>STEP 1 OF 3</small>
               <h2>Where will you operate?</h2>
-              <p>
+              <p id="areaHelp">
                 Start with a region or find a U.S. city. Select counties on the
                 map or in the list.
               </p>
+              <label id="countryLabel" hidden>Country<select id="country"></select></label>
               <label
                 >Study area<select id="region">
-                  <option value="bay">San Francisco Bay Area</option>
-                  <option value="nyc">New York City – North Jersey</option>
-                  <option value="portland">Portland – Vancouver</option>
-                  <option value="dc">Washington, DC</option>
-                  <option value="denver">Denver County</option>
                   <option value="custom" id="custom" hidden>Custom area</option>
                 </select></label
               >
@@ -75,7 +72,7 @@
                 ><input type="checkbox" id="prepareRoad" checked />Prepare roads
                 during Step 2</label
               >
-              <h3>Counties</h3>
+              <h3 id="areaHeading">Counties</h3>
               <p>
                 Demand counts people to serve. Sites are places where a facility
                 can go.
@@ -90,7 +87,7 @@
               <small>STEP 2 OF 3</small>
               <h2>Who will you serve?</h2>
               <p>
-                Choose a starting point, then adjust the filters. Darker tracts
+                Choose a starting point, then adjust the filters. Darker zones
                 carry more weight in the model.
               </p>
               <label
@@ -121,7 +118,7 @@
               <fieldset id="income">
                 <legend>Median household income</legend>
               </fieldset>
-              <p>
+              <p id="indicatorHelp">
                 Filters whole tracts by their median income. Individual incomes
                 may vary within each tract.
               </p>
@@ -211,7 +208,7 @@
               <details id="fixed">
                 <summary id="lockTitle">Locked sites (0)</summary>
                 <p>
-                  Select a tract on the map to lock its candidate site in every
+                  Select a zone on the map to lock its candidate site in every
                   layout.
                 </p>
                 <div id="locks"></div>
@@ -268,7 +265,7 @@
             <svg
               id="canvas"
               role="img"
-              aria-label="Tracts and facility locations"
+              aria-label="Zones and facility locations"
             ></svg>
             <div id="zoom">
               <button id="plus" aria-label="Zoom in">+</button
@@ -277,7 +274,7 @@
             </div>
             <div id="tip" hidden></div>
             <div id="detail" hidden>
-              <button id="hideDetail" aria-label="Close tract details">×</button
+              <button id="hideDetail" aria-label="Close zone details">×</button
               ><b id="tractName"></b>
               <p id="facts"></p>
               <button id="lock"></button>
@@ -289,7 +286,7 @@
             <a href="https://www.openstreetmap.org/copyright"
               >© OpenStreetMap contributors</a
             >
-            · U.S. Census Bureau
+            · <span id="dataSource">U.S. Census Bureau</span>
           </div>
         </div>
         <div id="tables" hidden>
@@ -350,7 +347,7 @@
     <dialog id="picker">
       <button id="dismiss">Close</button>
       <h2>Choose a study area</h2>
-      <p>
+      <p id="pickerHelp">
         Find a city to select its reference county. Add neighboring counties for
         a larger study. Analysis covers whole counties.
       </p>
@@ -390,7 +387,7 @@
       <button id="close">Close</button>
       <h2>How to read the results</h2>
       <p>Compare facility locations, travel distances, and service coverage.</p>
-      <p>
+      <p id="dataNotes">
         Age groups use ACS B01001. Income bands use the median household income
         of each tract (B19013, 2023 dollars). Unknown medians are a separate
         group. The filters affect demand only. A site in a filtered tract can
@@ -401,10 +398,10 @@
         The Intro uses saved solver results. The Bay Area, Portland, Denver and
         Washington, DC use precomputed road distances. For New York City – North
         Jersey and other areas without a matrix, the browser combines OpenStreetMap
-        files around the tract reference points, allowing about 15 km of extra
-        travel area on each side. Roads can cross county lines. Distances follow
+        files around the zone reference points, allowing about 15 km of extra
+        travel area on each side. Roads can cross area boundaries. Distances follow
         one-way rules but omit turn restrictions, service roads and traffic. A
-        tract without a usable junction within 3 km is unmatched. Detours
+        zone without a usable junction within 3 km is unmatched. Detours
         outside the downloaded area may look longer or unreachable. These are
         planning estimates.
         <a
@@ -421,19 +418,19 @@
         For the distance experiment, the first two rows evaluate both sets of
         sites using the same directed roads. The third row shows the
         straight-line estimate for those same straight-line choices. Matching
-        tract IDs count as unchanged even if the pin numbers differ.
+        zone IDs count as unchanged even if the pin numbers differ.
       </p>
       <p>
-        Each tract represents its residents at a single point. Straight-line
-        mode uses great-circle distances between tract interior points.
+        Each zone represents its residents at a single point. Straight-line
+        mode uses great-circle distances between zone interior points.
         Road-enabled areas use the same candidate pool for both methods. Sites
-        are illustrative tract locations. For an existing network, lock
+        are illustrative zone locations. For an existing network, lock
         representative sites and compare that baseline with additional sites.
         Hospital examples measure geographic access only.
       </p>
       <p>
         P-median minimizes weighted travel to the nearest facility. Maximum
-        coverage counts each tract once within the threshold. Greedy additions
+        coverage counts each zone once within the threshold. Greedy additions
         and improving swaps can move unlocked sites between layouts. Solutions
         are approximate.
       </p>
@@ -443,13 +440,13 @@
         and the 90th percentile include unreachable demand. The solver penalizes
         an unreachable trip at twice the largest finite trip plus one unit.
       </p>
-      <p>
+      <p id="bayNotes">
         The Bay Area study weights residents aged 20–39 by 0.75 plus half their
         tract’s regional income percentile. Custom weights mix normalized
         shares, yielding a score. Demand intensity shows relative weight per
         tract. A dash indicates an undefined mean or an unreachable percentile.
       </p>
-      <p>
+      <p id="sources">
         Sources include 2019–23 ACS B01001, B11001 and B19013, Census 2023 tract
         boundaries and
         <a href="https://www.openstreetmap.org/copyright"
