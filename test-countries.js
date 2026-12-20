@@ -29,9 +29,11 @@ const { createDatasets, registry } = require("./dist/countries.js");
 // Check all published portable datasets, including areas outside presets.
 function validateAssets(d, read) {
   const catalog = d.catalogFor(d.active, read(d.active.catalog));
-  const ids = new Set(), names = new Set();
+  const ids = new Set(), names = new Set(), files = new Map();
   for (const [id, entry] of Object.entries(catalog)) {
-    const zones = read(d.active.directory + id + ".json");
+    const key = entry.bundle ?? id;
+    if (!files.has(key)) files.set(key, read(d.active.directory + key + ".json"));
+    const zones = entry.bundle ? files.get(key)[id] : files.get(key);
     assert.equal(zones.length, entry.count, id);
     const name = entry.name + ", " + entry.division;
     assert(!names.has(name), "Duplicate area " + name);
@@ -49,6 +51,29 @@ async function test() {
     if (code !== "US") validateAssets(createDatasets("?lab&country=" + code),
       path => JSON.parse(fs.readFileSync("dist/" + path, "utf8")));
   }
+  const br = createDatasets("?lab&country=BR");
+  const requests = [];
+  const brazil = vm.createContext({
+    datasets: br, window: {}, atob, btoa,
+    fetch: async path => {
+      requests.push(path);
+      return new Response(fs.readFileSync("dist/" + path));
+    },
+  });
+  for (const name of ["regions", "solver", "share"]) vm.runInContext(source(name), brazil);
+  const metro = (await brazil.regionalData("sp")).rows;
+  assert.equal(requests.length, 2);
+  assert.equal(metro.length, 162);
+  const city = metro.filter(z => z.areaId === "3550308");
+  assert.equal(city.length, 96);
+  assert.equal(city.reduce((s,z) => s + z.population, 0), 11451999);
+  for (const z of city) assert.equal(z.older, z.bands[9] + z.bands[10]);
+  const options = {
+    area: [city[0].county], sites: [city[0].county], weights: { older: 1 },
+    method: "direct", metric: "km", threshold: 5, objective: "coverage", count: 2, locks: [],
+  };
+  const results = brazil.solve(city, null, options);
+  assert(results[1].coverage >= results[0].coverage && results[0].coverage > 0);
   const d = createDatasets("?lab&country=CL", { CL: descriptor });
   validateAssets(d, path => files[path]);
   const ctx = vm.createContext({
@@ -91,6 +116,10 @@ async function test() {
     metric: "km", method: "direct", threshold: 1, speed: 35, objective: "coverage",
     direction: "in", locks: ["T9"], layout: 2, layer: "areas", both: false, open: false,
   };
+  const brState = { ...state, region: "custom", counties: ["35503083"], locks: [city[0].id],
+    ages: Array.from({length:12}, (_, i) => i) };
+  const brLinks = vm.runInContext("studyLinks", brazil);
+  assert.deepEqual(structuredClone(brLinks.decode(brLinks.encode(brState))), brState);
   const hash = links.encode(state);
   assert.deepEqual(structuredClone(links.decode(hash)), state);
   for (const change of [{code:"AR"}, {version:"test2"}, {code:"US"}])

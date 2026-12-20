@@ -283,7 +283,7 @@
           </div>
           <div class="caption">
             <span id="hint">Select a tract for details · Drag to pan</span>
-            <a href="https://www.openstreetmap.org/copyright"
+            <a id="osmCredit" href="https://www.openstreetmap.org/copyright"
               >© OpenStreetMap contributors</a
             >
             · <span id="dataSource">U.S. Census Bureau</span>
@@ -394,7 +394,7 @@
         still serve other tracts. The map scales intensity relative to the
         largest selected tract total.
       </p>
-      <p>
+      <p id="roadNotes">
         The Intro uses saved solver results. The Bay Area, Portland, Denver and
         Washington, DC use precomputed road distances. For New York City – North
         Jersey and other areas without a matrix, the browser combines OpenStreetMap
@@ -414,7 +414,7 @@
         adjacent layouts in percentage points. A locked baseline has no
         preceding comparison.
       </p>
-      <p>
+      <p id="experimentNotes">
         For the distance experiment, the first two rows evaluate both sets of
         sites using the same directed roads. The third row shows the
         straight-line estimate for those same straight-line choices. Matching

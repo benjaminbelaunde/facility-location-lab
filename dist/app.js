@@ -3,7 +3,7 @@ const labels = {
   population: "All residents",
   older: "Ages 60+",
   young: "Ages 20–39",
-  homes: "Households",
+  homes: country.homesLabel || "Households",
 };
 const palette = [
   "#51b5a4",
@@ -159,6 +159,7 @@ $("launch").hidden = !example;
 const ageNames = country.ages.map((start, i) =>
   !i && country.ages.length > 1 ? "Under " + country.ages[1]
     : i === country.ages.length - 1 ? start + "+" : start + "–" + (country.ages[i+1] - 1));
+if (country.unallocated) ageNames.push("Age unallocated");
 const incomeNames = country.indicator?.labels ?? ["All"];
 const available = {
   population: true, homes: country.households, older: country.ages.includes(60),
@@ -176,6 +177,13 @@ function configureCountry() {
     new Option(p.name,key)), $("custom"));
   $("region").value = Object.keys(packages)[0];
   if (isUS) return;
+  if (country.homesLabel) $("population").querySelector('[value="homes"]').text = country.homesLabel;
+  if (!country.roads) {
+    $("roadNotes").textContent = "This dataset uses straight-line distances. Times use the selected speed without road detours or traffic.";
+    $("experimentNotes").hidden = true;
+    $("prepareRoad").parentElement.hidden = true;
+    $("osmCredit").hidden = true;
+  }
   $("areaHelp").textContent = "Select " + country.areas + " on the map or in the list.";
   $("areaHeading").textContent = country.areas[0].toUpperCase() + country.areas.slice(1);
   $("browse").textContent = "Search cities & " + country.areas;
@@ -228,7 +236,9 @@ function defaults() {
 function syncAges() {
   const measure = $("population").value;
   $("ages").hidden = !ageNames.length || ["homes", "mix"].includes(measure);
-  $("ageHelp").hidden = measure !== "study";
+  $("ageHelp").hidden = country.unallocated ? $("ages").hidden : measure !== "study";
+  if (country.unallocated) $("ageHelp").textContent =
+    "Age unallocated covers residents outside the published age counts. Include it for the full population.";
   if (measure === "bands") return;
   for (const box of $("ages").querySelectorAll("input")) {
     box.checked =
@@ -251,7 +261,9 @@ function settings() {
     incomeBands = checked("income");
   let demandLabel =
     key === "bands"
-      ? "Ages " + ageBands.map((i) => ageNames[i]).join(", ")
+      ? country.unallocated && ageBands.length === ageNames.length
+        ? "All residents"
+        : "Ages " + ageBands.map((i) => ageNames[i]).join(", ")
       : $("population").selectedOptions[0].text;
   if (incomeBands.length !== incomeNames.length)
     demandLabel +=
@@ -512,7 +524,7 @@ function dirty() {
           ? "Weighted demand"
           : countLabel(
               total,
-              config.measure === "homes" ? "household" : "resident",
+              config.measure === "homes" ? (country.homesLabel ? "occupied private dwelling" : "household") : "resident",
             )) +
         " across " +
         countLabel(profile.demand.length, country.zone);
@@ -959,7 +971,7 @@ function show(index) {
       older: "residents aged 60+",
       young: "residents aged 20–39",
       population: "residents",
-      homes: "households",
+      homes: labels.homes.toLowerCase(),
     }[config.measure] || "modeled demand";
   const quantity = population ? "How many" : "How much";
   $("location").textContent =
@@ -989,7 +1001,7 @@ function show(index) {
   if (config.measure === "homes")
     $("title").textContent = $("title").textContent.replace(
       "people",
-      "households",
+      labels.homes.toLowerCase(),
     );
   if (config.scenario === "health" && config.inbound) {
     $("title").textContent = previous
@@ -1111,7 +1123,7 @@ function show(index) {
         ". " +
         tracts[j].county +
         " · " +
-        tracts[j].id +
+        (tracts[j].name || tracts[j].id) +
         (config.locks.includes(j) ? " (locked)" : ""),
     )
     .join("   /   ");
@@ -1351,7 +1363,7 @@ function draw() {
     $("tip").textContent =
       t.county +
       " · " +
-      t.id +
+      (t.name || t.id) +
       " · " +
       (r
         ? isFinite(r.d)

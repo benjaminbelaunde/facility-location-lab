@@ -49,6 +49,33 @@ function createDatasets(search, extra = {}) {
       },
       roads: { manifest: "network.json" },
     },
+    BR: {
+      code: "BR", name: "Brazil", version: "2022-v1", locale: "pt-BR",
+      source: "IBGE · Censo Demográfico 2022",
+      notes: "IBGE 2022 districts represent demand and candidate sites at one interior point per district. Age unallocated is the difference between the population total and published age counts. It is excluded from age-specific presets. Household counts use occupied private dwellings. Two districts without reported counts are omitted.",
+      area: "municipality", areas: "municipalities", zone: "district", division: "state",
+      catalog: "br/2022-v1/catalog.json", directory: "br/2022-v1/",
+      ages: [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70],
+      unallocated: true, households: true, homesLabel: "Occupied private dwellings",
+      presets: {
+        sp: { name: "São Paulo urban concentration", tiled: true,
+          ids: ["3503901", "3505708", "3506607", "3509007", "3509205", "3510609", "3513009", "3513801", "3515004", "3515103", "3515707", "3516309", "3516408", "3518800", "3522208", "3522505", "3523107", "3525003", "3528502", "3529401", "3530607", "3534401", "3539103", "3539806", "3543303", "3544103", "3545001", "3546801", "3547304", "3547809", "3548708", "3548807", "3549953", "3550308", "3552502", "3552809", "3556453"] },
+        rio: { name: "Rio de Janeiro urban concentration", tiled: true,
+          ids: ["3300456", "3301702", "3301850", "3301900", "3302007", "3302270", "3302502", "3302601", "3302700", "3302858", "3303203", "3303302", "3303500", "3303609", "3304144", "3304557", "3304904", "3305109", "3305505", "3305554", "3305752"] },
+        bh: { name: "Belo Horizonte urban concentration", tiled: true,
+          ids: ["3106200", "3106705", "3109006", "3110004", "3117876", "3118601", "3124104", "3129806", "3130101", "3136652", "3137601", "3140159", "3144805", "3149309", "3153905", "3154606", "3154804", "3156700", "3157807", "3162922", "3162955", "3165537", "3171204"] },
+        poa: { name: "Porto Alegre urban concentration", tiled: true,
+          ids: ["4300604", "4300877", "4303103", "4303905", "4304606", "4304689", "4306403", "4306767", "4307609", "4307708", "4309050", "4309209", "4309308", "4310801", "4311627", "4312476", "4313060", "4313375", "4313409", "4314423", "4314803", "4314902", "4315149", "4318481", "4318705", "4319505", "4319901", "4320008", "4323002"] },
+        curitiba: { name: "Curitiba urban concentration", tiled: true,
+          ids: ["4100400", "4101804", "4102307", "4103107", "4104006", "4104204", "4104253", "4105805", "4106209", "4106902", "4107652", "4111258", "4114302", "4119152", "4119509", "4120804", "4122206", "4125506"] },
+        recife: { name: "Recife urban concentration", tiled: true,
+          ids: ["2600054", "2601052", "2602902", "2603454", "2606804", "2607208", "2607604", "2607752", "2607901", "2609402", "2609600", "2610608", "2610707", "2611606", "2613701"] },
+        brasilia: { name: "Brasília urban concentration", tiled: true,
+          ids: ["5200258", "5205497", "5212501", "5215231", "5215603", "5217609", "5219753", "5221858", "5300108"] },
+        salvador: { name: "Salvador urban concentration", tiled: true,
+          ids: ["2905701", "2906501", "2910057", "2919207", "2919926", "2921005", "2927408", "2929206", "2929503", "2930709"] },
+      },
+    },
   };
 
   const code = new URLSearchParams(search);
@@ -60,6 +87,7 @@ function createDatasets(search, extra = {}) {
   function ensure(ok, message) {
     if (!ok) throw Error("Dataset: " + message);
   }
+  const ageCount = d => d.ages.length + Number(!!d.unallocated);
   function validate(d) {
     ensure(/^[A-Z]{2}$/.test(d.code) && token(d.version), "country or version");
     ensure([d.name,d.area,d.areas,d.zone,d.source,d.division].every(text), "labels");
@@ -69,7 +97,7 @@ function createDatasets(search, extra = {}) {
       if (d.indicator) ensure(text(d.indicator.help), "indicator help");
       if (d.roads) ensure(text(d.roads.manifest) && /^https:\/\/.+\/$/.test(d.roads.base), "road source");
     }
-    ensure(Array.isArray(d.ages) && d.ages.length <= 32 &&
+    ensure(Array.isArray(d.ages) && ageCount(d) <= 32 &&
       d.ages.every((n,i) => count(n) && (i ? n > d.ages[i-1] : n === 0)), "age boundaries");
     if (d.indicator) ensure(text(d.indicator.name) && d.indicator.labels.length >= 2 &&
       d.indicator.labels.length <= 32 && d.indicator.labels.every(label => typeof label === "string" && label.length), "indicator");
@@ -85,7 +113,7 @@ function createDatasets(search, extra = {}) {
     const result = Object.create(null);
     for (const [id, a] of Object.entries(raw)) {
       ensure(token(id) && text(a.name) && text(a.division) && count(a.count) && a.count &&
-        (a.roadKey == null || token(a.roadKey)) && count(a.size) && Array.isArray(a.places) && a.places.every(text), "area " + id);
+        (a.bundle == null || token(a.bundle)) && (a.roadKey == null || token(a.roadKey)) && count(a.size) && Array.isArray(a.places) && a.places.every(text), "area " + id);
       result[id] = { ...a, state: a.division };
     }
     for (const p of Object.values(d.presets))
@@ -96,17 +124,17 @@ function createDatasets(search, extra = {}) {
   function zone(d, id, area, z) {
     const point = p => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) &&
       Math.abs(p[0]) <= 180 && Number.isFinite(p[1]) && Math.abs(p[1]) < 90;
-    ensure(token(z.id) && point(z.point) && Array.isArray(z.paths) && z.paths.length &&
+    ensure((z.name == null || text(z.name)) && token(z.id) && point(z.point) && Array.isArray(z.paths) && z.paths.length &&
       z.paths.every(r => Array.isArray(r) && r.length >= 3 && r.every(point)), "geometry " + z.id);
     ensure((z.site == null || typeof z.site === "boolean") && count(z.population) && (!d.households || count(z.homes)), "counts " + z.id);
     const bands = z.bands ?? [];
-    ensure(Array.isArray(bands) && bands.length === d.ages.length && bands.every(count) &&
+    ensure(Array.isArray(bands) && bands.length === ageCount(d) && bands.every(count) &&
       (!bands.length || bands.reduce((a,b) => a+b,0) === z.population), "age totals " + z.id);
-    const sum = (lo, hi) => bands.slice(d.ages.indexOf(lo), hi && d.ages.indexOf(hi)).reduce((a,b) => a+b,0);
+    const sum = (lo, hi) => bands.slice(d.ages.indexOf(lo), hi ? d.ages.indexOf(hi) : d.ages.length).reduce((a,b) => a+b,0);
     const incomeBand = d.indicator ? z.category ?? d.indicator.labels.length - 1 : 0;
     ensure(count(incomeBand) && incomeBand < (d.indicator?.labels.length ?? 1), "category " + z.id);
     return {
-      id: z.id, areaId: id, roadKey: area.roadKey ?? id,
+      id: z.id, name: z.name, areaId: id, roadKey: area.roadKey ?? id,
       county: area.name + ", " + area.division, x: z.point[0], y: z.point[1],
       paths: z.paths, site: z.site !== false, population: z.population, homes: z.homes,
       bands, incomeBand, older: d.ages.includes(60) ? sum(60) : undefined,
@@ -116,7 +144,7 @@ function createDatasets(search, extra = {}) {
   for (const [key, d] of Object.entries(registry)) {
     ensure(validate(d).code === key, "country key");
   }
-  return { maxZones, registry, active, requested, token, catalogFor, zone, validate, ensure };
+  return { ageCount, maxZones, registry, active, requested, token, catalogFor, zone, validate, ensure };
 }
 const datasets = createDatasets(typeof location === "undefined" ? "" : location.search);
 if (typeof module !== "undefined") module.exports = { ...datasets, createDatasets };

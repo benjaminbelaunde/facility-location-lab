@@ -2,7 +2,7 @@ const countryData = typeof module === "undefined" ? datasets : require("./countr
 const country = countryData.active;
 const packages = country.presets;
 const isUS = country.code === "US";
-const zoneLabel = t => isUS ? t.id.slice(5) : t.id;
+const zoneLabel = t => isUS ? t.id.slice(5) : t.name || t.id;
 const areaId = t => t.areaId ?? t.id.slice(0, 5);
 const areaTitle = country.area[0].toUpperCase() + country.area.slice(1);
 const labPath = isUS ? "?lab" : "?lab&country=" + country.code;
@@ -85,7 +85,8 @@ function selection() {
   const ids = [...chosenCounties],
     pack = packageFor(ids);
   const count = ids.reduce((sum, id) => sum + catalog[id].count, 0);
-  const bytes = ids.reduce((sum, id) => sum + catalog[id].size, 0);
+  const sizes = new Map(ids.map(id => [catalog[id].bundle ?? id, catalog[id].size]));
+  const bytes = [...sizes.values()].reduce((sum, n) => sum + n, 0);
   el("picked").replaceChildren(
     ...ids.map((id) => {
       const b = document.createElement("button");
@@ -167,17 +168,16 @@ async function regionalData(region, signal) {
   countryData.ensure(ids.length && ids.every(id => Object.hasOwn(catalog,id)) &&
     ids.reduce((n,id) => n + catalog[id].count, 0) <= MAX_TRACTS, "study area size");
   const rows = [];
-  // Limit simultaneous requests and keep the same tract order as custom studies.
-  for (let i = 0; i < ids.length; i += 6) {
-    const batch = await Promise.all(ids.slice(i, i + 6).map(async id =>
-      (await resource((isUS ? "us/" : country.directory) + id + ".json", signal)).json()
+  // A shared regional file is fetched once even when many municipalities use it.
+  const files = [...new Set(ids.map(id => catalog[id].bundle ?? id))];
+  const loaded = new Map();
+  for (let i = 0; i < files.length; i += 6) {
+    const keys = files.slice(i, i + 6);
+    const batch = await Promise.all(keys.map(async key =>
+      (await resource((isUS ? "us/" : country.directory) + key + ".json", signal)).json()
     ));
     if (!isUS) {
-      batch.forEach((zones, j) => {
-        const id = ids[i + j];
-        countryData.ensure(zones.length === catalog[id].count, "zone count for " + id);
-        for (const z of zones) rows.push(countryData.zone(country, id, catalog[id], z));
-      });
+      keys.forEach((key, j) => loaded.set(key, batch[j]));
       continue;
     }
     const records = batch.flat();
@@ -195,6 +195,12 @@ async function regionalData(region, signal) {
         site: true,
       });
     }
+  }
+  if (!isUS) for (const id of ids) {
+    const area = catalog[id];
+    const zones = area.bundle ? loaded.get(area.bundle)[id] : loaded.get(id);
+    countryData.ensure(zones?.length === area.count, "zone count for " + id);
+    for (const z of zones) rows.push(countryData.zone(country, id, area, z));
   }
   countryData.ensure(new Set(rows.map(t => t.id)).size === rows.length, "duplicate zone ID");
   countryData.ensure(new Set(rows.map(t => t.county)).size === ids.length, "ambiguous area names");

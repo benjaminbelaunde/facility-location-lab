@@ -1,13 +1,13 @@
 # Adding a country to Facility Location Lab
 
-The United States is the only published dataset. The Intro always opens the Bay Area study. In the Lab, a country picker appears when a second dataset is registered. Switching country starts a fresh study. Each study uses one country's definitions.
+The United States and [Brazil](brazil/README.md) are published. The Intro always opens the Bay Area study. In the Lab, a country picker appears when a second dataset is registered. Switching country starts a fresh study. Each study uses one country's definitions.
 
 ## Prepare the data offline
 
 1. Choose a census release and corresponding boundary release. Record source URLs, dates, licenses, attribution, suppression rules and transformations. Confirm that redistribution is allowed.
 2. Choose **areas** that users can select together and **zones** for demand and candidate sites. Use stable string identifiers, preserving leading zeros. Keep zone IDs unique across the country. Reproject to WGS84, simplify shared edges consistently, and choose an interior reference point per zone.
 3. Join published aggregate counts to geometry. Reconcile totals with the original tables. Avoid treating suppressed values as zeros. If a measure cannot be represented consistently, omit it in the country configuration. Generalize the geometry or aggregate small zones before release if a preset exceeds 4,000 zones.
-4. Save a catalog and one JSON array per area in a versioned directory under `dist/`. The browser fetches only the selected areas, up to six at a time. Optimization stays in the browser.
+4. Save a catalog and one JSON array per area in a versioned directory under `dist/`. To share a file across areas, set each catalog entry’s `bundle` to the same file stem and `size` to the whole file size. Store a JSON object keyed by area ID in that file. The browser fetches only the files containing selected areas, up to six at a time. Optimization stays in the browser.
 
 ## Register the dataset
 
@@ -51,7 +51,7 @@ In `xx/demo-1/D-01.json`, points and polygon rings use longitude followed by lat
 ]
 ```
 
-- **Age** uses inclusive lower bounds starting at zero. Here the groups are under 15, 15–64 and 65+. Counts must sum to population. Use `ages: []` and omit bands for population-only data. The 60+ preset needs a boundary at 60.
+- **Age** uses inclusive lower bounds starting at zero. Here the groups are under 15, 15–64 and 65+. Counts must sum to population. For incomplete age allocations, set `unallocated: true` and append the residual count after the last age band. This value never contributes to age-specific presets. Use `ages: []` and omit bands for population-only data. The 60+ preset needs a boundary at 60.
 - **Households** require a nonnegative integer `homes` per zone when enabled.
 - **Optional socioeconomic filter** uses an indicator such as `indicator: { name: "Deprivation", labels: ["Low", "High", "Unknown"], help: "Classifies whole zones." }`. Each zone's `category` is a zero-based index. Missing categories use the last label. Explain the local definition and limitations in the notes. A zone category cannot identify individual household income.
 - **Roads** are optional. Without a manifest, only straight-line comparisons are available. To enable roads, set `roads: { manifest: "xx/demo-1/network.json", base: "https://example.org/tiles/" }`. Use the [road tile format](network/README.md) and preserve OpenStreetMap attribution. The manifest supplies a version, a covered list of road keys (defaulting to area IDs), and tiles keyed by half-degree longitude and latitude indices. Each file entry contains its relative path, compressed bytes and optional revision. The worker fetches base + revision + "/" + path, using the manifest version by default. Include neighboring roads for boundary crossings. Check one-way routes and unmatched zones locally.

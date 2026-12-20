@@ -40,7 +40,7 @@ const studyLinks = (() => {
     check(new Set(counties.map(c => c.slice(0, -1))).size === counties.length);
     check(counties.some(c => +c.at(-1) & 1) && counties.some(c => +c.at(-1) & 2));
     check(scenarios.includes(preset) && scenarios.includes(kind) && measures.includes(population));
-    check(bands(ages, d.ages.length) && bands(income, d.indicator?.labels.length ?? 1));
+    check(bands(ages, data.ageCount(d)) && bands(income, d.indicator?.labels.length ?? 1));
     check(population !== "study" || us);
     check(population !== "homes" || d.households);
     check(population !== "bands" || d.ages.length);
