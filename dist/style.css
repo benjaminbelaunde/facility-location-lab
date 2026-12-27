@@ -1170,3 +1170,43 @@ form .inputs h2 {
 #shareUrl { width: 100%; cursor: text; }
 .share-actions { margin-top: 14px; }
 #copyStatus { min-height: 1.5em; margin-bottom: 0; }
+
+.request-location {
+  padding: 6px 0;
+  color: var(--accent-hover);
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  font-size: 13px;
+}
+.request-location:hover { background: transparent; color: var(--ink); }
+.site-footer .request-location { padding: 0; font: inherit; }
+#locationRequest { width: 465px; color: var(--ink); }
+#locationRequest textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #d9cbbc;
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 10px;
+  font: inherit;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  resize: vertical;
+}
+#requestRecipient { overflow-wrap: anywhere; }
+#draftRequest {
+  padding: 10px 12px;
+  background: var(--accent);
+  color: white;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+#draftRequest[href]:hover { background: var(--accent-hover); }
+#draftRequest[aria-disabled=true] { opacity: .5; }
+#copyRequest:disabled { cursor: default; }
+#requestStatus { margin-top: 10px; color: var(--muted); }

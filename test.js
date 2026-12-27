@@ -334,3 +334,11 @@ for (const state of [{...schools, metric:"mi", threshold:7.5},
 assert.equal(links.encode({...schools, speedUnit:"km/h"}), links.encode(schools));
 console.log("Miles, mph, shared links and legacy units passed");
 require("./test-countries.js").test();
+const locationEmail = require("./dist/requests.js");
+const request = locationEmail("test@example.org", "  Córdoba & São Paulo? ", "Roads\n&bcc=another@example.org");
+const draftUrl = new URL(request.href);
+assert.equal(draftUrl.pathname, "test@example.org");
+assert.deepEqual([...draftUrl.searchParams.keys()], ["subject", "body"]);
+assert.equal(draftUrl.searchParams.get("body"), request.body);
+assert(request.body.includes("Córdoba & São Paulo?"));
+assert(!locationEmail("test@example.org", "Lima", "").body.includes("undefined"));

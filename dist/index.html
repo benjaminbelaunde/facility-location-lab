@@ -19,6 +19,7 @@
     <script defer src="network.js"></script>
     <script defer src="share.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="requests.js"></script>
     <script>
       window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
       // Report the two views separately without including query parameters or fragments.
@@ -68,6 +69,7 @@
                 Search U.S. cities &amp; counties
               </button>
 
+              <button type="button" class="request-location" aria-haspopup="dialog">Request more locations</button>
               <label class="roadCheck"
                 ><input type="checkbox" id="prepareRoad" checked />Prepare roads
                 during Step 2</label
@@ -335,7 +337,8 @@
       <div>
         <h2 id="contact-heading">Contact me</h2>
         <ul aria-label="Benjamin Belaunde’s contact links">
-          <li><a href="mailto:benjaminbelaunde@berkeley.edu">benjaminbelaunde@berkeley.edu</a></li>
+          <li><button type="button" class="request-location" aria-haspopup="dialog">Request more locations</button></li>
+          <li><a id="contactEmail" href="mailto:benjaminbelaunde@berkeley.edu">benjaminbelaunde@berkeley.edu</a></li>
           <li><a href="https://github.com/benjaminbelaunde">GitHub</a></li>
           <li><a href="https://www.linkedin.com/in/benjaminbelaunde">LinkedIn</a></li>
         </ul>
@@ -362,6 +365,7 @@
           <option value="">All states</option>
         </select>
       </div>
+      <button type="button" class="request-location" aria-haspopup="dialog">Request more locations</button>
       <div id="matches">Loading counties…</div>
       <button id="clear">Clear selection</button>
       <div id="picked"></div>
@@ -372,6 +376,23 @@
         storage is available. Check the road download size on the map before
         continuing to Demand.
       </p>
+    </dialog>
+    <dialog id="locationRequest" aria-labelledby="requestTitle">
+      <h2 id="requestTitle">Request more locations</h2>
+      <p>Which city, region or country would you like to study?</p>
+      <label>Location
+        <input id="requestedPlace" placeholder="Montevideo, Uruguay" maxlength="120" autofocus />
+      </label>
+      <label>What would you like to explore? (optional)
+        <textarea id="requestNote" rows="3" maxlength="350" placeholder="For example, access to schools by road"></textarea>
+      </label>
+      <p>Review the draft in your email app and press Send to reach <strong id="requestRecipient"></strong>.</p>
+      <div class="share-actions">
+        <a id="draftRequest">Open email draft ↗</a>
+        <button id="copyRequest">Copy message</button>
+        <button id="closeRequest">Close</button>
+      </div>
+      <p id="requestStatus" role="status"></p>
     </dialog>
     <dialog id="shareBox" aria-labelledby="shareTitle">
       <h2 id="shareTitle">Share analysis</h2>
