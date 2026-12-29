@@ -1158,7 +1158,7 @@ form .inputs h2 {
   flex-wrap: wrap;
   gap: 8px 14px;
 }
-.result-tools:has(#share[hidden]) { display: none; }
+.result-tools:has(#pdf[hidden]) { display: none; }
 #metrics { flex: 1 1 190px; }
 #share, #copyLink {
   color: white;
@@ -1210,3 +1210,15 @@ form .inputs h2 {
 #draftRequest[aria-disabled=true] { opacity: .5; }
 #copyRequest:disabled { cursor: default; }
 #requestStatus { margin-top: 10px; color: var(--muted); }
+
+#csv { width: 100%; height: auto; padding: 8px; }
+#uploadBox a { text-decoration: underline; }
+#match { font-weight: 600; color: var(--accent); }
+#pdfError:empty { display: none; }
+#pdf { padding: 7px 12px; margin: 4px 0; }
+#fixed { border-block: 1px solid var(--line); margin: 12px 0; }
+#fixed summary, #expansionPlan { color: var(--accent); font-weight: 600; }
+#facilityCsv { padding: 6px; height: auto; }
+#fixed[open] { padding-bottom: 10px; }
+#fixed button { margin-bottom: 5px; }
+#fixed a { text-decoration: underline; }

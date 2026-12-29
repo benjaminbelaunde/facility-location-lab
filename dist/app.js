@@ -111,15 +111,63 @@ function preset() {
 function countiesFor(key) {
   return counties.filter((_, i) => $(key + i).checked);
 }
+const privateSites = new Set();
+function setExisting(indices, total) {
+  locks = indices;
+  $("count").value = preferredCount = total;
+  $("fixed").open = true;
+  lockList();
+  dirty();
+}
+$("facilityCsv").onchange = async event => {
+  event.stopPropagation();
+  const input = event.target;
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  const generationAtStart = generation;
+  const before = locks.slice();
+  $("facilityStatus").textContent = "Reading facilities…";
+  input.disabled = true;
+  try {
+    if (file.size > 5000000) throw Error("Use a CSV smaller than 5 MB.");
+    const text = await file.text();
+    if (generationAtStart !== generation) return;
+    if (!ready || step !== 3 || before.join() !== locks.join())
+      throw Error("Network changed. Please select the file again.");
+    const next = importFacilities(text, tracts, countiesFor("s"), before);
+    for (const i of next.slice(before.length)) privateSites.add(i);
+    setExisting(next, Math.max(next.length,+$("count").value));
+    $("facilityStatus").textContent = "Facilities added. Share links are disabled for imported sites.";
+  } catch (error) {
+    if (generationAtStart === generation) $("facilityStatus").textContent = error.message;
+  } finally {
+    input.disabled = step !== 3;
+  }
+};
+$("baselineOnly").onclick = () => {
+  setExisting(locks,locks.length);
+  $("settings").requestSubmit();
+};
+$("expand").onclick = () => {
+  if (!ready || !layouts) return;
+  const sites = layouts[selected].chosen.slice();
+  setExisting(sites,sites.length + 1);
+  $("settings").requestSubmit();
+};
 function lockList() {
-  $("lockTitle").textContent = "Locked sites (" + locks.length + ")";
+  $("baselineOnly").hidden = !locks.length;
+  $("count").min = Math.max(1,locks.length);
+  $("facilityStatus").textContent = "";
+  for (const i of privateSites) if (!locks.includes(i)) privateSites.delete(i);
+  $("lockTitle").textContent = "Existing facilities (" + locks.length + ")";
   $("locks").innerHTML = locks
     .map(
       (i) =>
         '<button type="button" data-remove="' +
         i +
         '">' +
-        tracts[i].county +
+        (locks.indexOf(i)+1) + ". " + tracts[i].county +
         " " +
         zoneLabel(tracts[i]) +
         " ×</button>",
@@ -164,7 +212,7 @@ const incomeNames = country.indicator?.labels ?? ["All"];
 const available = {
   population: true, homes: country.households, older: country.ages.includes(60),
   young: country.ages.includes(20) && country.ages.includes(40),
-  study: isUS, bands: !!ageNames.length, mix: true,
+  uploaded: true, study: isUS, bands: !!ageNames.length, mix: true,
 };
 function configureCountry() {
   for (const d of Object.values(datasets.registry))
@@ -237,8 +285,47 @@ function defaults() {
     box.checked = true;
   syncAges();
 }
+let imported, importError = "", importId = 0;
+function clearImport() {
+  importId++;
+  imported = null;
+  importError = "";
+  $("csv").value = "";
+  $("clearCsv").hidden = true;
+  if (tracts) for (const t of tracts) delete t.uploaded;
+}
+$("clearCsv").onclick = () => { clearImport(); dirty(); };
+$("csv").onchange = async event => {
+  event.stopPropagation();
+  const file = event.target.files[0];
+  clearImport();
+  const id = importId;
+  if (!file) return dirty();
+  importError = "Reading CSV…";
+  dirty();
+  try {
+    if (file.size > 5000000) throw Error("Choose a CSV no larger than 5 MB.");
+    const text = await file.text();
+    if (id !== importId) return;
+    imported = importDemand(text, tracts);
+    tracts.forEach((t,i) => t.uploaded = imported.weights[i]);
+    $("clearCsv").hidden = false;
+    importError = "";
+  } catch (e) {
+    if (id !== importId) return;
+    importError = e.message;
+  }
+  dirty();
+};
 function syncAges() {
   const measure = $("population").value;
+  const uploading = measure === "uploaded";
+  $("uploadBox").hidden = !uploading;
+  $("income").hidden = $("indicatorHelp").hidden = uploading || !country.indicator;
+  if (uploading) {
+    $("ages").hidden = $("ageHelp").hidden = true;
+    return;
+  }
   $("ages").hidden = !ageNames.length || ["homes", "mix"].includes(measure);
   $("ageHelp").hidden = country.unallocated ? $("ages").hidden : measure !== "study";
   if (country.unallocated) $("ageHelp").textContent =
@@ -262,7 +349,14 @@ function areaName() {
 function settings() {
   const key = $("population").value,
     ageBands = checked("ages"),
-    incomeBands = checked("income");
+    incomeBands = key === "uploaded" ? incomeNames.map((_,i) => i) : checked("income");
+  const area = countiesFor("a");
+  if (key === "uploaded" && imported) {
+    const included = new Set(area);
+    const matched = imported.counts.reduce((sum,n,i) => sum + (included.has(tracts[i].county) ? n : 0), 0);
+    $("match").textContent = matched + " of " + imported.rows + " rows included · " +
+      (imported.rows - matched) + " outside selected zones";
+  } else $("match").textContent = importError;
   let demandLabel =
     key === "bands"
       ? country.unallocated && ageBands.length === ageNames.length
@@ -277,11 +371,11 @@ function settings() {
     country: country.code, datasetVersion: country.version,
     region,
     scenario: $("kind").value,
-    demandLabel,
+    demandLabel: key === "uploaded" ? "CSV · " + $("match").textContent : demandLabel,
     version: "2026.12.4",
     countyIds: region === "custom" ? currentIds : packages[region].ids,
     method: $("method").value,
-    area: countiesFor("a"),
+    area,
     sites: countiesFor("s"),
     locks: locks.slice(),
     metric: $("metric").value,
@@ -449,7 +543,8 @@ $("prepareRoad").onchange = () => {
 };
 function dirty() {
   if (!ready || example) return;
-  $("share").hidden = true;
+  $("pdfError").textContent = "";
+  $("pdf").hidden = $("share").hidden = true;
   if (task) delete task.shared;
   preview = true;
   layouts = alternate = null;
@@ -489,7 +584,7 @@ function dirty() {
       ? "Select a " + country.area + " to include or exclude it"
       : step === 2
         ? "Select a " + country.zone + " to inspect demand"
-        : "Select a " + country.zone + " to lock a site";
+        : "Select a " + country.zone + " to mark an existing facility";
   $("metrics").textContent = "";
   $("liveTotal").textContent = "";
   profile = null;
@@ -505,6 +600,11 @@ function dirty() {
       countLabel(count, country.zone) + " in the demand area. " + roadInfo;
   } else {
     try {
+      if (config.measure === "uploaded") {
+        if (!imported) throw Error(importError || "Choose a demand CSV to continue.");
+        if (!tracts.some(t => t.uploaded > 0 && config.area.includes(t.county)))
+          throw Error("No matching points. Check the selected area and coordinates.");
+      }
       if (!config.incomeBands.length)
         throw Error("Select at least one category.");
       if (config.measure === "bands" && !config.ageBands.length)
@@ -524,7 +624,8 @@ function dirty() {
     const total = profile?.totals[config.measure];
     const description = !profile
       ? "No matching demand"
-      : (["study", "mix"].includes(config.measure)
+      : (config.measure === "uploaded" ? total.toLocaleString(undefined,{maximumSignificantDigits:8}) + " total weight"
+          : ["study", "mix"].includes(config.measure)
           ? "Weighted demand"
           : countLabel(
               total,
@@ -548,7 +649,15 @@ function dirty() {
         : "Reach as much demand as possible within the threshold.";
     if (step === 3) {
       $("metrics").textContent = $("goal").textContent;
-      if (config.count > eligible || config.count < Math.max(1, locks.length))
+      const extra = config.count - locks.length;
+      $("expansionPlan").hidden = !locks.length;
+      $("expansionPlan").textContent = locks.length + " existing · " +
+        (extra > 0 ? "up to " + extra + " new" : "current network only") +
+        (privateSites.size ? " · Private CSV sites" : "");
+      if (locks.some(i => !config.sites.includes(tracts[i].county))) {
+        $("fixed").open = true;
+        error = "Restore the existing site areas in Geography or remove those facilities.";
+      } else if (config.count > eligible || config.count < Math.max(1, locks.length))
         error =
           "Choose a facility count that fits your eligible and locked sites.";
     }
@@ -561,7 +670,8 @@ function dirty() {
     "",
     "Next · Define demand →",
     "Next · Set logistics →",
-    "Compare layouts ↗",
+    !locks.length ? "Compare layouts ↗" : config.count === locks.length
+      ? "Analyze current network ↗" : "Compare expansion ↗",
   ][step];
   progress();
   syncRun();
@@ -569,6 +679,7 @@ function dirty() {
 }
 function go(n) {
   if (!ready || (n > step && !valid)) return;
+  if (step === 1 && n === 3 && $("population").value === "uploaded") n = 2;
   if (n === 1 || step === 1) fitCounties(n);
   step = n;
   if (step === 1 && task && !task.roads) stopRoads();
@@ -606,8 +717,7 @@ $("resetDemand").onclick = () => {
   update();
 };
 function update() {
-  const sites = countiesFor("s");
-  locks = locks.filter((i) => sites.includes(tracts[i].county));
+  // Keep existing facilities intact when the eligible geography changes.
   lockList();
   syncAges();
   $("mix").hidden = $("population").value !== "mix";
@@ -688,7 +798,8 @@ async function compare(both = false, shared = null) {
   ready = false;
   progress();
   $("settings").inert = true;
-  $("share").hidden = true;
+  $("pdfError").textContent = "";
+  $("pdf").hidden = $("share").hidden = true;
   $("run").disabled = $("save").disabled = true;
   $("tables").hidden = $("detail").hidden = $("layer").hidden = true;
   $("options").replaceChildren();
@@ -746,6 +857,7 @@ async function compare(both = false, shared = null) {
   }
 }
 async function load(shared = null) {
+  clearImport();
   const id = ++generation;
   stopRoads();
   plan = null;
@@ -756,6 +868,8 @@ async function load(shared = null) {
   progress();
   worker?.terminate();
   locks = [];
+  privateSites.clear();
+  $("fixed").open = false;
   layouts = null;
   download?.abort();
   download = new AbortController();
@@ -763,7 +877,8 @@ async function load(shared = null) {
     ? "Preparing the Bay Area example…"
     : "Loading geography…";
   $("status").textContent = "Loading…";
-  $("share").hidden = true;
+  $("pdfError").textContent = "";
+  $("pdf").hidden = $("share").hidden = true;
   $("run").disabled = $("save").disabled = true;
   $("tables").hidden = $("detail").hidden = $("layer").hidden = true;
   for (const k of [
@@ -940,14 +1055,15 @@ function renderExperiment(row, index) {
     config.method === "road" ? "Show straight-line layout" : "Show road layout";
 }
 function show(index) {
-  $("share").hidden = false;
+  $("pdf").hidden = false;
+  $("share").hidden = config.measure === "uploaded" || privateSites.size > 0;
   preview = false;
   $("tables").hidden = $("layer").hidden = false;
   if (!example) $("status").textContent = "";
   $("mapTitle").textContent = areaName();
   $("hint").textContent = example
     ? "Select a " + country.zone + " for details · Drag to pan"
-    : "Select a " + country.zone + " for details or to lock a site";
+    : "Select a " + country.zone + " for details or to mark an existing facility";
   $("compareRoad").hidden = example || !!plan?.error || !!alternate;
   $("compareRoad").disabled = !!task && !task.roads;
   if (!example && !alternate && !plan?.error)
@@ -1038,6 +1154,23 @@ function show(index) {
     summary +=
       ", " + change + " from " + words[count - 1] + " " + noun(count - 1);
   }
+  const existing = config.locks.length;
+  const layoutName = n => !existing ? n + " " + noun(n) :
+    n === existing ? "Current (" + n + ")" : "+" + (n-existing) + " new (" + n + " total)";
+  if (existing) {
+    $("title").textContent = index ? "Add " + (count-existing) + " " + noun(count-existing) +
+      " to the current network" : "Current network · " + count + " " + noun(count);
+    const base = layouts[0];
+    summary = percent(row.coverage) + " within " + limit + " " + method;
+    if (index) {
+      const delta = (row.coverage - base.coverage)*100;
+      summary += " vs. " + percent(base.coverage) + " today (" +
+        (delta>0?"+":"") + delta.toFixed(1) + " pp)";
+    }
+    summary += " · Mean travel " + travel(row.mean);
+    if (index) summary += " vs. " + travel(base.mean) + " today";
+  }
+  $("gainHeading").textContent = existing ? "Gain vs. current" : "Coverage gain";
   $("answer").textContent = summary + ".";
   if (example) {
     $("location").textContent = "Worked example · Bay Area delivery";
@@ -1067,7 +1200,7 @@ function show(index) {
     ...layouts.map((layout, i) => {
       const button = document.createElement("button");
       const n = layout.chosen.length;
-      button.textContent = n + " " + noun(n);
+      button.textContent = layoutName(n);
       button.setAttribute("aria-pressed", i === index);
       button.onclick = () => {
         show(i);
@@ -1090,7 +1223,7 @@ function show(index) {
     .map((r, i) => {
       const n = r.chosen.length;
       const gain = i
-        ? ((r.coverage - layouts[i - 1].coverage) * 100).toFixed(1) + " pp"
+        ? ((r.coverage - layouts[existing ? 0 : i - 1].coverage) * 100).toFixed(1) + " pp"
         : "—";
       return (
         '<tr class="' +
@@ -1100,9 +1233,7 @@ function show(index) {
         '"><td><button aria-pressed="' +
         (i === index) +
         '">' +
-        n +
-        " " +
-        noun(n) +
+        layoutName(n) +
         "</button></td><td>" +
         travel(r.mean) +
         "</td><td>" +
@@ -1128,9 +1259,14 @@ function show(index) {
         tracts[j].county +
         " · " +
         (tracts[j].name || tracts[j].id) +
-        (config.locks.includes(j) ? " (locked)" : ""),
+        (config.locks.includes(j) ? " (existing)" : existing ? " (proposed)" : ""),
     )
     .join("   /   ");
+  const capacity = Math.min(10,tracts.filter(t => t.site && config.sites.includes(t.county)).length);
+  $("expand").hidden = example || count >= capacity;
+  $("expansionNote").hidden = example;
+  $("expansionNote").textContent = (existing ? "Gold rings mark existing sites. Each expansion is optimized separately. " : "") +
+    (count < capacity ? "Keep this layout fixed and test one more site." : "Site limit reached.");
   $("detail").hidden = true;
   $("tip").hidden = true;
   draw();
@@ -1161,7 +1297,9 @@ function inspectTract(i) {
     t.population.toLocaleString() +
     " residents · " +
     (available.older ? t.older.toLocaleString() + " aged 60+" : country.zone + " " + zoneLabel(t));
-  if (!example && country.indicator)
+  if (config.measure === "uploaded" && imported)
+    $("facts").textContent = trip + " · CSV weight " + t.uploaded;
+  else if (!example && country.indicator)
     $("facts").textContent +=
       " · " +
       (!isUS ? country.indicator.name + " · " + incomeNames[t.incomeBand]
@@ -1174,12 +1312,12 @@ function inspectTract(i) {
   const eligible = t.site && countiesFor("s").includes(t.county);
   $("lock").disabled = !locked && (!eligible || locks.length >= 10);
   $("lock").textContent = locked
-    ? "Unlock this site"
+    ? "Remove existing facility"
     : !eligible
       ? "Ineligible site"
       : locks.length >= 10
         ? "Site limit reached"
-        : "Lock this site";
+        : "Mark as existing";
   $("lock").onclick = () => {
     toggle(i);
     $("detail").hidden = true;
@@ -1373,9 +1511,9 @@ function draw() {
         ? isFinite(r.d)
           ? number(r.d) + " " + config.metric
           : "Unreachable"
-        : "Outside demand area") +
+        : config.measure === "uploaded" ? "No selected demand" : "Outside demand area") +
       " · " +
-      (available.older ? t.older.toLocaleString() + " aged 60+" : t.population.toLocaleString() + " residents") +
+      (config.measure === "uploaded" ? "CSV weight " + t.uploaded : available.older ? t.older.toLocaleString() + " aged 60+" : t.population.toLocaleString() + " residents") +
       (t.site ? "" : " · Ineligible site");
   };
   position();
@@ -1438,7 +1576,7 @@ function position() {
         ')"><circle r="13" fill="#59473c" stroke="' +
         (locks.includes(j) ? "#f0c777" : "white") +
         '" stroke-width="3"/><text fill="white" text-anchor="middle" y="4" font-weight="700" font-size="12">' +
-        (index < 0 ? "+" : index + 1) +
+        (index < 0 ? locks.indexOf(j) + 1 : index + 1) +
         "</text></g>"
       );
     },
@@ -1502,6 +1640,7 @@ $("save").onclick = () => {
     areaIds: config.countyIds,
     config,
     [isUS ? "tractIds" : "zoneIds"]: tracts.map((t) => t.id),
+    ...(config.measure === "uploaded" ? {zoneWeights: tracts.map(t => config.area.includes(t.county) ? t.uploaded : 0)} : {}),
     layouts,
     alternate,
   };
@@ -1625,3 +1764,33 @@ window.addEventListener("hashchange", () => {
   if (!example) location.reload();
 });
 start();
+
+$("pdf").onclick = async () => {
+  const button = $("pdf");
+  button.disabled = true;
+  button.textContent = "Preparing PDF…";
+  $("pdfError").textContent = "";
+  try {
+    const report = {
+      cfg: config, rows: layouts, index: selected, zones: tracts, extent: initial,
+      projectPoint: project, area: areaName(), source: country.source,
+      metrics: $("metrics").textContent, summary: $("answer").textContent,
+      weight: config.measure === "uploaded" ? demandProfile(tracts,config).totals.uploaded : null,
+    };
+    await loadPdf();
+    if (report.rows !== layouts || report.index !== selected || !ready) return;
+    const bytes = await makeReport(report);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([bytes], {type:"application/pdf"}));
+    link.download = "facility-location-lab-" + report.cfg.region + "-" +
+      report.rows[report.index].chosen.length + "-sites.pdf";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  } catch (error) {
+    console.error(error);
+    $("pdfError").textContent = "PDF export failed. Please retry.";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Export PDF";
+  }
+};

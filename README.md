@@ -10,9 +10,27 @@ Compare facility locations, travel distances, and service coverage.
 
 1. **Geography** — Choose a country and search for U.S. counties or Brazilian municipalities. Click an area to toggle demand and sites together or use the two columns independently.
 2. **Demand** — Choose a scenario. Use **Choose age groups** to combine age bands. Income filters select whole tracts by median household income in 2023 dollars. They cannot determine how many individuals fall into a personal income bracket. The preview and solver use the same demand weights.
-3. **Logistics** — Set a facility limit, travel assumptions and objective. Click a tract to lock a site. Compare layouts, inspect coverage gaps and export JSON.
+3. **Logistics** — Set a facility limit, travel assumptions and objective. Click a tract to lock a site. Compare layouts, inspect coverage gaps and export PDF or JSON.
 
 Compare up to ten sites across the United States. Select **Search U.S. cities & counties** and choose up to 4,000 tracts in whole counties. A place search selects the county nearest the Census Gazetteer reference point. Include additional counties for cities that cross boundaries. The browser runs the solver in a Web Worker using packaged road distances. No API key or database service is required.
+
+## Analyze and expand an existing network
+
+In **Logistics → Existing facilities**, add sites on the map or import a [facility CSV](dist/facilities-example.csv) with latitude and longitude. Use one site per eligible zone. Imported sites use zone reference points and disable share links. Demand can come from Census data or a separate CSV.
+
+Choose **Analyze current network only** to measure coverage, mean travel, the 90th percentile and unreachable demand. Choose **Find the next facility** to hold the selected layout fixed and test one more site.
+
+For multiple alternatives, set **Max total sites** to include existing and new facilities, up to ten total. With two existing sites and a limit of four, the solver compares the current network with one and two additions. Gains are percentage points relative to the current network. Proposed locations can differ between alternatives. Only existing facilities stay fixed throughout.
+
+## Bring your own demand
+
+In Demand, select **My data · CSV**. Try the [Bay Area sample](dist/demand-example.csv) with the default region. Use UTF-8, comma-separated decimal latitude and longitude in degrees, one point per line. An optional positive weight defaults to 1. The limits are 25,000 rows and 5 MB. Malformed rows stop the import. Review the included and excluded counts before comparing layouts.
+
+The browser aggregates points inside the simplified map polygons. Points outside selected demand zones are excluded. Near boundaries, assignments may differ from official boundaries. Routing and candidate sites use the existing zone reference points. A single zone can contain several orders. Census filters do not apply to CSV weights.
+
+The browser retains only counts and weights by zone in memory. Remove data, load a new region or reload to clear it. CSV analyses disable share links. JSON includes aggregate zone weights. PDFs show results, site locations and summary counts. Review exports before sharing sensitive results.
+
+Select **Export PDF** on a completed comparison or the example. The report shows the active distance method, selected layout, coverage map and all facility counts tested. PDF generation loads the local pdf-lib browser bundle on demand. See [dependency licenses](dist/pdf-licenses.txt).
 
 ## Run locally
 

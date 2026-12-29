@@ -18,7 +18,9 @@ function demandProfile(tracts, config) {
     .filter(
       (i) =>
         config.area.includes(tracts[i].county) &&
-        (!incomeBands || incomeBands.includes(tracts[i].incomeBand)),
+        (config.measure === "uploaded"
+          ? tracts[i].uploaded > 0
+          : !incomeBands || incomeBands.includes(tracts[i].incomeBand)),
     );
   const totals = {};
   const mass = new Float64Array(size);

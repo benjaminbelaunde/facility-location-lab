@@ -18,6 +18,8 @@
     <script defer src="solver.js"></script>
     <script defer src="network.js"></script>
     <script defer src="share.js"></script>
+    <script defer src="import.js"></script>
+    <script defer src="report.js"></script>
     <script defer src="app.js"></script>
     <script defer src="requests.js"></script>
     <script>
@@ -41,7 +43,7 @@
       </nav>
       <a class="tutorial" href="tutorial.html" target="_blank" rel="noopener" aria-label="Tutorial (opens in a new tab)">Tutorial ↗</a>
       <button id="help">Methodology</button
-      ><button id="save" disabled>↓ Export</button>
+      ><button id="save" disabled>↓ JSON</button>
     </header>
     <div id="steps" hidden aria-label="Analysis steps">
       <button data-step="1"><span>1</span> Geography</button>
@@ -89,7 +91,7 @@
               <small>STEP 2 OF 3</small>
               <h2>Who will you serve?</h2>
               <p>
-                Choose a starting point, then adjust the filters. Darker zones
+                Choose a demand measure or import your own CSV. Darker zones
                 carry more weight in the model.
               </p>
               <label
@@ -107,9 +109,20 @@
                   <option value="young">Residents aged 20–39</option>
                   <option value="population">All residents</option>
                   <option value="homes">Households</option>
+                  <option value="uploaded">My data · CSV</option>
                   <option value="mix">Custom demand score</option>
                 </select></label
               >
+              <div id="uploadBox" hidden>
+                <label>Demand CSV
+                  <input id="csv" type="file" accept=".csv,text/csv" />
+                </label>
+                <p>Use latitude, longitude and optional positive weight (default 1). Up to 25,000 rows or 5 MB. <a href="demand-example.csv" download>Bay Area example CSV</a></p>
+                <p>Points are grouped by mapped zone. Travel uses zone reference points. Only rows in selected demand areas count.</p>
+                <p id="match" role="status"></p>
+                <button id="clearCsv" type="button" hidden>Remove data</button>
+                <p>Processed in this tab only. Share links are disabled for uploaded demand. Exports include zone results.</p>
+              </div>
               <div id="mix" hidden></div>
 
               <fieldset id="ages" hidden><legend>Age groups</legend></fieldset>
@@ -143,9 +156,21 @@
                   <option value="general" selected>General facilities</option>
                 </select></label
               >
+              <details id="fixed">
+                <summary id="lockTitle">Existing facilities (0)</summary>
+                <p>Select a zone on the map or add a CSV with latitude and longitude. Facilities stay fixed in every layout. Travel uses the zone reference point.</p>
+                <label>Add facilities from CSV
+                  <input type="file" id="facilityCsv" accept=".csv,text/csv" />
+                </label>
+                <p>One facility per eligible zone, 10 sites total. <a href="facilities-example.csv" download>Bay Area example</a></p>
+                <p id="facilityStatus" role="status"></p>
+                <div id="locks"></div>
+                <button type="button" id="baselineOnly" hidden>Analyze current network only</button>
+              </details>
+              <p id="expansionPlan" hidden></p>
               <div class="pair">
                 <label
-                  >Max facilities<input
+                  >Max total sites<input
                     id="count"
                     type="number"
                     min="1"
@@ -207,15 +232,6 @@
                   <option value="in">Population → facility</option>
                 </select></label
               >
-              <details id="fixed">
-                <summary id="lockTitle">Locked sites (0)</summary>
-                <p>
-                  Select a zone on the map to lock its candidate site in every
-                  layout.
-                </p>
-                <div id="locks"></div>
-              </details>
-
               <p id="goal"></p>
             </div>
           </div>
@@ -243,6 +259,8 @@
           <div id="bars"></div>
           <div class="result-tools">
             <div id="metrics"></div>
+            <button id="pdf" hidden>Export PDF</button>
+            <span id="pdfError" role="alert"></span>
             <button id="share" hidden>Share analysis</button>
           </div>
           <div id="launch">
@@ -322,7 +340,7 @@
                   <th id="mean">Mean</th>
                   <th>90th percentile</th>
                   <th>Coverage</th>
-                  <th>Coverage gain</th>
+                  <th id="gainHeading">Coverage gain</th>
                   <th>Unreachable</th>
                 </tr>
               </thead>
@@ -330,6 +348,8 @@
             </table>
           </div>
           <p id="sites"></p>
+          <p id="expansionNote" hidden></p>
+          <button id="expand" type="button" hidden>Find the next facility</button>
         </div>
       </section>
     </main>
@@ -431,9 +451,9 @@
         >.
       </p>
       <p>
-        Each layout reselects all unlocked sites. The coverage gain compares
-        adjacent layouts in percentage points. A locked baseline has no
-        preceding comparison.
+        Coverage gain compares each expansion with the current network in
+        percentage points. Without existing sites it compares adjacent layouts.
+        Use Find the next facility to keep a selected proposal fixed as you expand.
       </p>
       <p id="experimentNotes">
         For the distance experiment, the first two rows evaluate both sets of
@@ -445,8 +465,8 @@
         Each zone represents its residents at a single point. Straight-line
         mode uses great-circle distances between zone interior points.
         Road-enabled areas use the same candidate pool for both methods. Sites
-        are illustrative zone locations. For an existing network, lock
-        representative sites and compare that baseline with additional sites.
+        are illustrative zone locations. For an existing network, select
+        representative sites or import a facility CSV and compare that baseline with additional sites.
         Hospital examples measure geographic access only.
       </p>
       <p>

@@ -342,3 +342,5 @@ assert.deepEqual([...draftUrl.searchParams.keys()], ["subject", "body"]);
 assert.equal(draftUrl.searchParams.get("body"), request.body);
 assert(request.body.includes("Córdoba & São Paulo?"));
 assert(!locationEmail("test@example.org", "Lima", "").body.includes("undefined"));
+
+require("./test-import.js");
