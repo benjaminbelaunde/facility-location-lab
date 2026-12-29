@@ -42,7 +42,7 @@ for (const pack of ["bay", "portland"]) {
       measure: "study",
       speed: 35,
       countyIds: [...groups.keys()],
-      version: "2026.12.2",
+      version: "2026.12.29",
       demandLabel: "Ages 20–39 · income adjusted",
     };
     const layouts = solve(rows, matrix, config);

@@ -124,6 +124,9 @@ for i, key in enumerate(ids):
                        population=a[1],older=sum(a[18:26]+a[42:50]),young=sum(a[8:14]+a[32:38]),
                        homes=homes[key][1],study=float(rows[i]["moderate_income"]) if region=="bay" else 0,
                        site=bool(eligible[i]),paths=paths))
+if region == "bay":
+    from repair_bay import repair
+    repair(folder, tracts, matrix)
 Path("dist",region+".json").write_text(json.dumps(tracts,separators=(",",":")))
 matrix.astype("<f4").tofile("dist/"+region+".bin")
 print(region,len(ids),sum(eligible),sum(t["older"] for t in tracts))

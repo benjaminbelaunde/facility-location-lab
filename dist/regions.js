@@ -19,6 +19,9 @@ const packageFor = (ids) =>
     (key) => !packages[key].tiled && ids.length && ids.every((id) => packages[key].ids.includes(id)),
   );
 async function resource(path, signal) {
+  // The Cache API otherwise retains the old Bay graph indefinitely.
+  if (isUS && /^(?:bay\.(?:bin|json)|example\.json|roads\/06\d{3}-06\d{3}\.bin)$/.test(path))
+    path += "?roads=20261229";
   const cache = await window.caches?.open(isUS ? "atlas-2023-v2" : "lab-" + country.code + "-" + country.version).catch(() => null);
   const hit = await cache?.match(path).catch(() => null);
   if (hit) return hit;

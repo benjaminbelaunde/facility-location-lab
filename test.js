@@ -31,9 +31,33 @@ for (const region of ["bay", "portland"]) {
   );
   if (region === "bay")
     layouts.forEach((r, i) => {
-      assert(Math.abs(r.mean - [45.0699, 28.088, 23.3625][i]) < 0.001);
-      assert(Math.abs(r.p90 - [74.2973, 61.3385, 47.0208][i]) < 0.001);
+      assert(Math.abs(r.mean - [45.1585, 28.2309, 23.4560][i]) < 0.001);
+      assert(Math.abs(r.p90 - [73.7005, 60.2106, 45.7633][i]) < 0.001);
     });
+  if (region === "bay") {
+    const sm = rows.findIndex(t => t.id === "06081613501");
+    assert(rows[sm].roadMatch.inZone && rows[sm].roadMatch.offsetM <= 5000);
+    for (let i = 0; i < rows.length; i++) {
+      if (!rows[i].site) continue;
+      for (let j = 0; j < rows.length; j++) {
+        if (!rows[j].population) continue;
+        assert(Number.isFinite(roads[i*rows.length+j]) && Number.isFinite(roads[j*rows.length+i]));
+      }
+    }
+    const demo = require("./dist/demographics/06.json");
+    const filtered = rows.map(t => ({
+      ...t, bands: demo[t.id].slice(1), incomeBand: Number(demo[t.id][0] >= 150000),
+    }));
+    const locks = ["06075016900","06085505600","06013338203","06081610202","06001450743"]
+      .map(id => rows.findIndex(t => t.id === id));
+    const study = {...config, count:5, method:"road", weights:{bands:1}, ageBands:[1,2], incomeBands:[1]};
+    for (const fixed of [locks, []]) {
+      const row = solve(filtered,roads,{...study,locks:fixed}).at(-1);
+      assert.equal(row.unreachable,0);
+      assert(Math.abs(row.records.find(r=>r.i===sm).d - 22.608) < .001);
+      assert(row.records.filter(r=>rows[r.i].county==="San Mateo").every(r=>r.d<=50));
+    }
+  }
   const fixed = layouts[0].chosen[0];
   const health = solve(rows, roads, {
     ...config,

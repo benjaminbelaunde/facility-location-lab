@@ -97,14 +97,14 @@ async function makeReport({cfg, rows, index, zones, extent, projectPoint, area, 
     const t = zones[j];
     line((i+1)+". "+(fixed ? (i<fixed ? "Existing · " : "New · ") : "")+t.county+" · "+(t.name || t.id),354,568-i*19,10,regular,ink,222);
   });
-  ["Within","Beyond","Unreachable","No demand"].forEach((s,i) => {
+  ["Within","Beyond","No route","No demand"].forEach((s,i) => {
     const x = 36+[0,63,130,218][i];
     page.drawRectangle({x,y:358,width:9,height:9,color:[rgb(.34,.71,.64),rgb(.94,.64,.41),rgb(.51,.56,.6),rgb(.89,.9,.87)][i]});
     line(s,x+13,358,9);
   });
   line(fixed ? "Expansion vs. current network" : "Layout comparison",36,321,14,bold);
   const columns = [42,106,200,298,390,475];
-  ["Sites","Mean","90th percentile","Coverage","Gain","Unreachable"].forEach((s,i)=>line(s,columns[i],299,10,bold,muted));
+  ["Sites","Mean","90th percentile","Coverage","Gain","No route"].forEach((s,i)=>line(s,columns[i],299,10,bold,muted));
   rows.forEach((r,i) => {
     const y = 278-i*18;
     if (i===index) page.drawRectangle({x:36,y:y-5,width:540,height:18,color:rgb(.86,.95,.92)});
@@ -112,7 +112,9 @@ async function makeReport({cfg, rows, index, zones, extent, projectPoint, area, 
     [fixed && !i ? fixed+" now" : r.chosen.length,trip(r.mean),trip(r.p90),pct(r.coverage),gain,pct(r.unreachable)]
       .forEach((s,j)=>line(s,columns[j],y,10,i===index?bold:regular));
   });
-  line("Mean travel excludes unreachable demand. Gain is coverage change in percentage points vs. " + (fixed ? "the current network." : "the prior layout."),36,82,9,regular,muted);
+  if (cfg.method === "road" && row.records.some(r => zones[r.i].roadMatch))
+    line("Some tracts use nearby connected roads. Travel excludes the offset from the tract reference point.",36,97,9,regular,muted);
+  line("Mean travel excludes demand without a modeled route. Gain is coverage change in percentage points vs. " + (fixed ? "the current network." : "the prior layout."),36,82,9,regular,muted);
   line(weight == null ? "Locations represent zone reference points. Results are estimates." :
     "CSV points are aggregated by mapped zone. Travel uses zone reference points, not individual addresses.",36,67,9,regular,muted);
   line(source+(cfg.method==="road"?" · © OpenStreetMap contributors":""),36,44,9,regular,green);

@@ -372,7 +372,7 @@ function settings() {
     region,
     scenario: $("kind").value,
     demandLabel: key === "uploaded" ? "CSV · " + $("match").textContent : demandLabel,
-    version: "2026.12.4",
+    version: "2026.12.29",
     countyIds: region === "custom" ? currentIds : packages[region].ids,
     method: $("method").value,
     area,
@@ -1213,7 +1213,7 @@ function show(index) {
     config.demandLabel,
     config.method === "road" ? "Road network" : "Straight-line",
     limit + (unit === "min" ? " at " + displayValue(config.speed) + " " + (config.speedUnit || "km/h") : ""),
-    row.unreachable > 0.000001 ? percent(row.unreachable) + " unreachable" : "",
+    row.unreachable > 0.000001 ? percent(row.unreachable) + " without a modeled route" : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -1289,7 +1289,7 @@ function inspectTract(i) {
     : !record
       ? "Outside demand area"
       : assigned < 0
-        ? "Unreachable"
+        ? "No modeled route"
         : travel(record.d) + " · " + noun(1) + " " + (assigned + 1);
   $("facts").textContent =
     trip +
@@ -1306,6 +1306,12 @@ function inspectTract(i) {
         : t.income != null
         ? t.income.toLocaleString(country.locale, {style:"currency", currency:country.indicator.currency, maximumFractionDigits:0}) + " median household income"
         : "Median income unavailable");
+  if (config.method === "road" && t.roadMatch) {
+    const {offsetM,inZone} = t.roadMatch;
+    $("facts").textContent += " · Estimated from a connected road " +
+      offsetM.toLocaleString() + " m from the tract reference point" +
+      (inZone ? "" : " (outside tract)") + ". Offset excluded from travel.";
+  }
   $("lock").hidden = example || step !== 3;
   if ($("lock").hidden) return;
   const locked = locks.includes(i);
@@ -1465,7 +1471,7 @@ function draw() {
               [colors[4], "Higher"],
             ];
   if (layer === "areas" || layer === "gaps")
-    legend.push(["#89979a", "Unreachable"]);
+    legend.push(["#89979a", "No modeled route"]);
   $("legend").innerHTML = legend
     .map(
       ([color, label]) =>
@@ -1510,7 +1516,7 @@ function draw() {
       (r
         ? isFinite(r.d)
           ? number(r.d) + " " + config.metric
-          : "Unreachable"
+          : "No modeled route"
         : config.measure === "uploaded" ? "No selected demand" : "Outside demand area") +
       " · " +
       (config.measure === "uploaded" ? "CSV weight " + t.uploaded : available.older ? t.older.toLocaleString() + " aged 60+" : t.population.toLocaleString() + " residents") +

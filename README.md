@@ -4,7 +4,7 @@
 
 Compare facility locations, travel distances, and service coverage.
 
-[Open the Bay Area example](https://facility-location-lab.vercel.app/). Choose **2 hubs** and **3 hubs** in the Intro to see which tracts each hub serves. At 50 km by road, modeled coverage rises from 85.9% to 91.7%. Open **Compare distance methods** to see which sites change when straight-line distance guides the selection and how both layouts perform on roads.
+[Open the Bay Area example](https://facility-location-lab.vercel.app/). Choose **2 hubs** and **3 hubs** in the Intro to see which tracts each hub serves. At 50 km by road, modeled coverage rises from 86.3% to 92.2%. Open **Compare distance methods** to see which sites change when straight-line distance guides the selection and how both layouts perform on roads.
 
 [Start a Lab analysis](https://facility-location-lab.vercel.app/?lab). Move back and forth to see how assumptions change the map.
 
@@ -43,7 +43,7 @@ From this directory run `python3 -m http.server 8000 --directory dist` and visit
 
 ## Reproduce two examples
 
-- **Delivery hubs** — Open the default Bay Area layout. With income-adjusted ages 20–39, outbound roads and all nine counties, the one-, two- and three-site means are 45.07, 28.09 and 23.36 km. Their weighted 90th percentiles are 74.30, 61.34 and 47.02 km.
+- **Delivery hubs** — Open the default Bay Area layout. With income-adjusted ages 20–39, outbound roads and all nine counties, the one-, two- and three-site means are 45.16, 28.23 and 23.46 km. Their weighted 90th percentiles are 73.70, 60.21 and 45.76 km.
 - **Hospital access** — In the Lab, continue to Demand, choose Hospital access, then proceed to Logistics and compare layouts. At 35 km/h a 30-minute threshold corresponds to 17.5 road km. Travel runs from residents aged 60+ to hypothetical facilities. Click an eligible tract and select **Lock this site** for each existing facility, then compare again to see the locked baseline and possible additions. Real hospitals, clinical capacity and traffic are outside this model.
 
 Choose demand and candidate counties independently. Routes can cross unselected counties. The demand layer shows relative totals per tract. A custom score combines normalized regional shares in proportion to the weights entered. It can mix overlapping groups and has no headcount interpretation. The original study weights ages 20–39 by 0.75 plus half the regional income percentile. The reference population, road snap and selected site are tract-level approximations. Markers identify tracts at interior points.
@@ -95,7 +95,7 @@ The bundled files are ready to run. Each region uses one JSON array of tracts an
 
 Use Python with numpy, scipy, pyshp, shapely and osmium. To reproduce the Portland workflow, download acsdt5y2023-b01001.dat as atlas-age.dat, acsdt5y2023-b11001.dat, cb_2023_41_tract_500k.zip, cb_2023_53_tract_500k.zip and Portland.osm.pbf into one input directory. Run `python3 prepare.py INPUT_DIRECTORY portland`. The latest road extract changes over time. For another metro, adapt the state files, county FIPS codes, road extract and longitude scaling in prepare.py. Register the metro in index.html and supply its bounds and labels in app.js. Check the snap gaps and benchmark the resulting matrix before use.
 
-Rebuilding the historical Bay Area matrix with `python3 prepare.py INPUT_DIRECTORY bay STUDY_DIRECTORY` also requires the California tract zip as atlas-ca.zip and original study intermediates (three_hub_tract_assignments.csv, tract_road_distances_connected.npz and road_graph.npz). The repository includes the finished matrix. The source graph and intermediate files are external.
+Rebuilding the historical Bay Area matrix with `python3 prepare.py INPUT_DIRECTORY bay STUDY_DIRECTORY` also requires the California tract zip as atlas-ca.zip and original study intermediates (three_hub_tract_assignments.csv, tract_road_distances_connected.npz, road_nodes.npz and road_graph.npz). To refresh just the affected routes run `python3 repair_bay.py STUDY_DIRECTORY` then `node build-example.js`. Keep the original candidate set. For disconnected reference points, choose the nearest node in the largest strongly connected component inside the mapped tract within 5 km, with a 1.5 km fallback across tract boundaries. The 2026-12-29 update uses that fallback for 06013351101. The offset is excluded from route length. Each updated tract stores its road point and offset in `roadMatch`. Recalculate both directions with Dijkstra on the original directed graph. The repository includes the finished matrix. The source graph and intermediate files are external.
 
 Based on Benjamin Belaunde’s December 2026 Human Mobility & Network Science project at UC Berkeley.
 
