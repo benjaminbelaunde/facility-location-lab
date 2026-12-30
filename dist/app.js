@@ -102,7 +102,7 @@ function preset() {
   $("objective").value = hospital ? "coverage" : "median";
   $("direction").value = hospital ? "in" : "out";
   $("metric").value = hospital ? "min" : "km";
-  setQuantity("threshold", hospital ? 30 : 50);
+  setQuantity("threshold", hospital ? 30 : (packages[region]?.radiusKm ?? 50));
   $("mix").hidden = true;
   syncUnits();
   if ($("preset").value === "general") $("population").value = ageNames.length ? "bands" : "population";
@@ -227,6 +227,15 @@ function configureCountry() {
     new Option(p.name,key)), $("custom"));
   $("region").value = Object.keys(packages)[0];
   if (isUS) return;
+  if (country.code === "AR") {
+    labels.population = "Residents in private dwellings";
+    $("population").querySelector('[value="population"]').text = labels.population;
+    for (const file of ["demand-example.csv", "facilities-example.csv"]) {
+      const link = document.querySelector('a[href="' + file + '"]');
+      link.href = "ar/" + file;
+      link.textContent = "Buenos Aires City example CSV";
+    }
+  }
   if (country.homesLabel) $("population").querySelector('[value="homes"]').text = country.homesLabel;
   if (country.roads?.branch) {
     $("roadArchive").href = "https://github.com/benjaminbelaunde/facility-location-lab/tree/" + country.roads.branch;
@@ -241,7 +250,7 @@ function configureCountry() {
   $("areaHelp").textContent = "Select " + country.areas + " on the map or in the list.";
   $("areaHeading").textContent = country.areas[0].toUpperCase() + country.areas.slice(1);
   $("browse").textContent = "Search cities & " + country.areas;
-  $("pickerHelp").textContent = "Select whole " + country.areas + " for this study.";
+  $("pickerHelp").textContent = country.pickerHelp || "Select whole " + country.areas + " for this study.";
   $("query").placeholder = "City, " + country.area + " or code";
   $("query").setAttribute("aria-label", $("query").placeholder);
   $("state").setAttribute("aria-label", country.division);
@@ -781,7 +790,7 @@ $("settings").onchange = (e) => {
     $("direction").value = hospital ? "in" : "out";
     $("objective").value = hospital ? "coverage" : "median";
     $("metric").value = hospital ? "min" : "km";
-    setQuantity("threshold", hospital ? 30 : 50);
+    setQuantity("threshold", hospital ? 30 : (packages[region]?.radiusKm ?? 50));
   }
   if (id === "objective") {
     const sites = countiesFor("s");

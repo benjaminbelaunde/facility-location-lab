@@ -8,7 +8,7 @@ Compare facility locations, travel distances, and service coverage.
 
 [Start a Lab analysis](https://facility-location-lab.vercel.app/?lab). Move back and forth to see how assumptions change the map.
 
-1. **Geography** — Choose a country and search for U.S. counties or Brazilian municipalities. Click an area to toggle demand and sites together or use the two columns independently.
+1. **Geography** — Choose a country and search for U.S. counties, Argentine districts or Brazilian municipalities. Click an area to toggle demand and sites together or use the two columns independently.
 2. **Demand** — Choose a scenario. Use **Choose age groups** to combine age bands. Income filters select whole tracts by median household income in 2023 dollars. They cannot determine how many individuals fall into a personal income bracket. The preview and solver use the same demand weights.
 3. **Logistics** — Set a facility limit, travel assumptions and objective. Click a tract to lock a site. Compare layouts, inspect coverage gaps and export PDF or JSON.
 
@@ -86,7 +86,8 @@ After updating the road data or solver, run `node build-example.js` to regenerat
 
 [Open Brazil](https://facility-location-lab.vercel.app/?lab&country=BR) to explore all 5,570 municipalities in the IBGE 2022 census, starting with São Paulo. Districts represent demand and candidate sites. Brazil supports population, age groups and occupied private dwellings. Compare straight-line distances with [Brazilian road routes](https://github.com/benjaminbelaunde/facility-location-lab/tree/br-road-data). Income filters are currently available in the U.S. only. See [Brazil data and limitations](brazil/README.md) and the [national district table](brazil/districts-2022.csv).
 
-The public Lab covers the United States and Brazil. The [country data guide](COUNTRIES.md) describes how to add another census geography, local age bands, optional socioeconomic filters and road tiles. The same browser solver runs every dataset.
+[Argentina](argentina/README.md) includes 527 districts across all 23 provinces and Buenos Aires City. Choose from 11 presets or search for a locality. Model households or age groups in private dwellings using 2022 census data and OpenStreetMap roads.
+The [country data guide](COUNTRIES.md) describes how to add another census geography, local age bands, optional socioeconomic filters and road tiles. The same browser solver runs every dataset.
 
 ## Regional data
 

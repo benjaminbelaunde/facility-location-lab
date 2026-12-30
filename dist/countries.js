@@ -34,6 +34,7 @@ function createDatasets(search, extra = {}) {
     dc: { name: "Washington, DC", ids: ["11001"], size: 273527 },
   };
 
+  const caba = Array.from({length:15}, (_,i) => "02" + String(7*(i+1)).padStart(3,"0"));
   const registry = {
     ...extra,
     US: {
@@ -48,6 +49,30 @@ function createDatasets(search, extra = {}) {
         cuts: [50000, 100000, 150000], currency: "USD",
       },
       roads: { manifest: "network.json" },
+    },
+    AR: {
+      code: "AR", name: "Argentina", version: "2022-v1", locale: "es-AR",
+      source: "INDEC · Censo 2022 · Private households",
+      notes: "INDEC, Censo 2022 and Cartografía y códigos geográficos del Sistema Estadístico Nacional. Population and age counts cover people in private dwellings. Select departments, Buenos Aires partidos or CABA communes. Each census fraction has one representative point. Rural distances are approximate. Areas without published household counts are omitted.",
+      area: "district", areas: "districts", zone: "census fraction", division: "province",
+      pickerHelp: "Select whole departments, Buenos Aires partidos or CABA comunas. City searches show the districts that contain them.",
+      catalog: "ar/2022-v1/catalog.json", directory: "ar/2022-v1/",
+      roads: { manifest:"ar/network.json", base:"ar/", branch:"main/dist/ar/osm-20261229" },
+      ages: [0,10,20,30,40,50,60,70,80], households: true,
+      presets: {
+        caba: {name:"Buenos Aires City (CABA)", tiled:true, radiusKm:5, ids:caba},
+        gba: {name:"Greater Buenos Aires · CABA + 24 partidos", tiled:true,
+          ids:[...caba,"06028","06035","06091","06260","06270","06274","06371","06408","06410","06412","06427","06434","06490","06515","06539","06560","06568","06658","06749","06756","06760","06805","06840","06861"]},
+        cordoba: {name:"Córdoba · Capital", tiled:true, ids:["14014"]},
+        rosario: {name:"Rosario department", tiled:true, ids:["82084"]},
+        mendoza: {name:"Mendoza · Capital and five surrounding departments", tiled:true, ids:["50007","50021","50028","50049","50063","50070"]},
+        laplata: {name:"La Plata", tiled:true, ids:["06441"]},
+        mdp: {name:"Mar del Plata · General Pueyrredón", tiled:true, ids:["06357"]},
+        tucuman: {name:"Tucumán · Capital and Yerba Buena", tiled:true, ids:["90084","90119"]},
+        salta: {name:"Salta · Capital", tiled:true, ids:["66028"]},
+        bariloche: {name:"Bariloche department", tiled:true, ids:["62021"]},
+        ushuaia: {name:"Ushuaia department", tiled:true, ids:["94015"]},
+      },
     },
     BR: {
       code: "BR", name: "Brazil", version: "2022-v1", locale: "pt-BR",
@@ -100,7 +125,7 @@ function createDatasets(search, extra = {}) {
     if (d.code !== "US") {
       ensure(text(d.directory) && d.directory.endsWith("/") && text(d.notes), "directory or notes");
       if (d.indicator) ensure(text(d.indicator.help), "indicator help");
-      if (d.roads) ensure(text(d.roads.manifest) && /^https:\/\/.+\/$/.test(d.roads.base), "road source");
+      if (d.roads) ensure(text(d.roads.manifest) && (d.roads.base === d.code.toLowerCase() + "/" || /^https:\/\/.+\/$/.test(d.roads.base)), "road source");
     }
     ensure(Array.isArray(d.ages) && ageCount(d) <= 32 &&
       d.ages.every((n,i) => count(n) && (i ? n > d.ages[i-1] : n === 0)), "age boundaries");
