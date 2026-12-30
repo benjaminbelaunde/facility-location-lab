@@ -83,7 +83,7 @@ async function makeReport({cfg, rows, index, zones, extent, projectPoint, area, 
   line(new Date().toISOString().slice(0,10),510,752,10,regular,muted);
   line(area,36,718,23,bold);
   line(metrics,36,696,11);
-  line([cfg.objective === "median" ? "P-median" : "Maximum coverage",
+  line([cfg.target ? "Coverage target "+cfg.target+"%" : cfg.objective === "median" ? "P-median" : "Maximum coverage",
     cfg.inbound ? "To facilities" : "From facilities",
     weight == null ? "" : "Total CSV weight "+weight.toLocaleString()].filter(Boolean).join("   ·   "),36,679,10,regular,muted);
   const heading = fixed ? fixed+" existing  +  "+(row.chosen.length-fixed)+" proposed" :

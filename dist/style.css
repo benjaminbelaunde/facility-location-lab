@@ -1222,3 +1222,37 @@ form .inputs h2 {
 #fixed[open] { padding-bottom: 10px; }
 #fixed button { margin-bottom: 5px; }
 #fixed a { text-decoration: underline; }
+
+#targetResult {
+  padding: 10px 14px;
+  background: var(--sand);
+  border-left: 3px solid var(--gold);
+  font-weight: 550;
+}
+#scenarios {
+  border-block: 1px solid var(--line);
+  margin: 20px 0;
+  padding: 16px 0;
+}
+.scenarioHeader, #scenarioMaps {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+}
+.scenarioHeader h2 { margin: 0; }
+#scenarioMaps figure { margin: 0; flex: 1; min-width: 0; }
+#scenarioMaps figcaption { font-size: 13px; font-weight: 600; padding-bottom: 6px; }
+#scenarioMaps img { display: block; width: 100%; max-height: 295px; object-fit: contain; background: #f5f6f1; }
+#scenarios table { table-layout: fixed; min-width: 420px; }
+#scenarioRows td { overflow-wrap: anywhere; white-space: normal; }
+#scenarioRows .different td:last-child { background: var(--sand); font-weight: 600; }
+#siteRows button { text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+.mapKey, #scenarios p:last-child { color: var(--muted); font-size: 12px; }
+#siteHeading { margin-top: 26px; }
+#options button { max-width: none; }
+@media(max-width: 600px) {
+  #scenarioMaps figcaption { font-size: 12px; }
+  .scenarioHeader { flex-wrap: wrap; }
+  #scenarioMaps { align-items: flex-end; }
+}

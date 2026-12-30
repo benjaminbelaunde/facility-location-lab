@@ -146,12 +146,14 @@ $("facilityCsv").onchange = async event => {
   }
 };
 $("baselineOnly").onclick = () => {
+  if ($("objective").value === "target") $("objective").value = "coverage";
   setExisting(locks,locks.length);
   $("settings").requestSubmit();
 };
 $("expand").onclick = () => {
   if (!ready || !layouts) return;
   const sites = layouts[selected].chosen.slice();
+  if ($("objective").value === "target") $("objective").value = "coverage";
   setExisting(sites,sites.length + 1);
   $("settings").requestSubmit();
 };
@@ -287,6 +289,12 @@ function defaults() {
 }
 let imported, importError = "", importId = 0;
 function clearImport() {
+  if (pinned?.privateDemand) {
+    pinned = null;
+    $("scenarioMaps").replaceChildren();
+    $("scenarioRows").replaceChildren();
+    $("scenarios").hidden = true;
+  }
   importId++;
   imported = null;
   importError = "";
@@ -372,7 +380,7 @@ function settings() {
     region,
     scenario: $("kind").value,
     demandLabel: key === "uploaded" ? "CSV · " + $("match").textContent : demandLabel,
-    version: "2026.12.29",
+    version: "2026.12.30",
     countyIds: region === "custom" ? currentIds : packages[region].ids,
     method: $("method").value,
     area,
@@ -384,7 +392,8 @@ function settings() {
     threshold: quantity("threshold"),
     count: +$("count").value,
     inbound: $("direction").value === "in",
-    objective: $("objective").value,
+    objective: $("objective").value === "target" ? "coverage" : $("objective").value,
+    ...($("objective").value === "target" ? {target:+$("coverageTarget").value} : {}),
     weights:
       key === "mix"
         ? Object.fromEntries(
@@ -452,7 +461,9 @@ function syncRun() {
       ? task?.failed
         ? "Roads unavailable"
         : "Preparing roads…"
-      : "Compare layouts ↗";
+      : config?.target ? "Find fewest sites ↗"
+      : !locks.length ? "Compare layouts ↗" : config.count === locks.length
+        ? "Analyze current network ↗" : "Compare expansion ↗";
   if (!example) $("compareRoad").disabled = !!task && !task.roads;
 }
 function startRoads() {
@@ -544,6 +555,7 @@ $("prepareRoad").onchange = () => {
 function dirty() {
   if (!ready || example) return;
   $("pdfError").textContent = "";
+  $("targetResult").hidden = $("pin").hidden = true;
   $("pdf").hidden = $("share").hidden = true;
   if (task) delete task.shared;
   preview = true;
@@ -556,6 +568,8 @@ function dirty() {
       true;
   $("options").replaceChildren();
   config = settings();
+  $("targetField").hidden = $("objective").value !== "target";
+  $("coverageTarget").disabled = step !== 3 || $("targetField").hidden;
   const eligible = tracts.filter(
     (t) => t.site && config.sites.includes(t.county),
   ).length;
@@ -644,7 +658,9 @@ function dirty() {
           ? "Straight-line distances use zone reference points."
           : roadInfo;
     $("goal").textContent =
-      config.objective === "median"
+      config.target != null
+        ? "Find the fewest sites reaching the target, up to Max total sites. The search is approximate and keeps existing sites fixed."
+        : config.objective === "median"
         ? "Find sites that minimize average travel to the nearest facility."
         : "Reach as much demand as possible within the threshold.";
     if (step === 3) {
@@ -654,7 +670,9 @@ function dirty() {
       $("expansionPlan").textContent = locks.length + " existing · " +
         (extra > 0 ? "up to " + extra + " new" : "current network only") +
         (privateSites.size ? " · Private CSV sites" : "");
-      if (locks.some(i => !config.sites.includes(tracts[i].county))) {
+      if (config.target != null && !(config.target >= 0.1 && config.target <= 100))
+        error = "Enter a coverage target between 0.1% and 100%.";
+      else if (locks.some(i => !config.sites.includes(tracts[i].county))) {
         $("fixed").open = true;
         error = "Restore the existing site areas in Geography or remove those facilities.";
       } else if (config.count > eligible || config.count < Math.max(1, locks.length))
@@ -765,6 +783,12 @@ $("settings").onchange = (e) => {
     $("metric").value = hospital ? "min" : "km";
     setQuantity("threshold", hospital ? 30 : 50);
   }
+  if (id === "objective") {
+    const sites = countiesFor("s");
+    const cap = Math.min(10,tracts.filter(t=>t.site && sites.includes(t.county)).length);
+    if ($("objective").value === "target") $("count").value = cap;
+    else if (config?.target != null) $("count").value = Math.max(locks.length,Math.min(cap,preferredCount));
+  }
   if (id === "count") preferredCount = +$("count").value || 3;
   update();
 };
@@ -799,6 +823,7 @@ async function compare(both = false, shared = null) {
   progress();
   $("settings").inert = true;
   $("pdfError").textContent = "";
+  $("targetResult").hidden = $("pin").hidden = true;
   $("pdf").hidden = $("share").hidden = true;
   $("run").disabled = $("save").disabled = true;
   $("tables").hidden = $("detail").hidden = $("layer").hidden = true;
@@ -842,7 +867,7 @@ async function compare(both = false, shared = null) {
       $("save").disabled = false;
       const target = shared
         ? layouts.findIndex(row => row.chosen.length === shared.layout)
-        : index;
+        : index < 0 && config.target ? planning.firstMeeting(layouts,config.target) : index;
       show(target < 0 ? layouts.length - 1 : target);
       if (innerWidth <= 760) $("lab").scrollIntoView();
     };
@@ -878,6 +903,7 @@ async function load(shared = null) {
     : "Loading geography…";
   $("status").textContent = "Loading…";
   $("pdfError").textContent = "";
+  $("targetResult").hidden = $("pin").hidden = true;
   $("pdf").hidden = $("share").hidden = true;
   $("run").disabled = $("save").disabled = true;
   $("tables").hidden = $("detail").hidden = $("layer").hidden = true;
@@ -1054,6 +1080,144 @@ function renderExperiment(row, index) {
   $("switch").textContent =
     config.method === "road" ? "Show straight-line layout" : "Show road layout";
 }
+let pinned = null;
+function tableRow(body, values) {
+  const tr = document.createElement("tr");
+  for (const value of values) {
+    const td = document.createElement("td");
+    td.append(value);
+    tr.append(td);
+  }
+  body.append(tr);
+}
+function siteBreakdown(row) {
+  const demand = demandProfile(tracts,config);
+  return planning.byFacility(row,demand,config).map(site => ({
+    ...site, id:tracts[site.index].id, existing:config.locks.includes(site.index),
+  }));
+}
+function showFacilities(row) {
+  const stats = siteBreakdown(row);
+  const weighted = stats[0].assigned == null;
+  $("assignedLabel").hidden = weighted;
+  $("assignedLabel").textContent = config.measure === "uploaded" ? "CSV weight" :
+    config.measure === "homes" ? "Households" : "Residents";
+  $("siteSummary").textContent = countLabel(stats.length,"site") + " · " +
+    percent(1-row.unreachable) + " of demand assigned" +
+    (weighted ? " · Relative demand weights" : "");
+  $("siteRows").replaceChildren();
+  stats.forEach((s,k) => {
+    const t = tracts[s.index];
+    const label = document.createElement("button");
+    label.type = "button";
+    label.textContent = (k+1) + ". " + t.county + " · " + (t.name || t.id) +
+      (s.existing ? " (existing)" : config.locks.length ? " (proposed)" : "");
+    label.onclick = () => {
+      const [x,y] = project(t.x,t.y);
+      const w = initial[2]/3, h = initial[3]/3;
+      view = [x-w/2,y-h/2,w,h];
+      position();
+      inspectTract(s.index);
+      $("map").scrollIntoView({block:"center"});
+    };
+    const cells = [label];
+    if (!weighted) cells.push(config.measure === "uploaded"
+      ? s.assigned.toLocaleString(undefined,{maximumSignificantDigits:7})
+      : Math.round(s.assigned).toLocaleString());
+    cells.push(percent(s.share),s.mean == null ? "—" : travel(s.mean),
+      s.coverage == null ? "—" : percent(s.coverage));
+    tableRow($("siteRows"),cells);
+  });
+}
+function snapshotScenario() {
+  const row = layouts[selected];
+  const method = config.method === "road" ? "Road" : "Straight-line";
+  const limit = displayValue(config.threshold)+" "+config.metric;
+  const speed = config.metric === "min" ? " at "+displayValue(config.speed)+" "+(config.speedUnit || "km/h") : "";
+  return {
+    image:coverageMap(row,config.threshold,tracts,initial,project),
+    privateDemand:config.measure === "uploaded",
+    coverage:row.coverage,
+    // Compare definitions, including actual selected weights for private CSVs.
+    basis:JSON.stringify([country.code,config.area.slice().sort(),config.measure,
+      config.ageBands,config.incomeBands,config.weights,config.metric,config.threshold,
+      config.measure === "uploaded" ? tracts.filter(t=>config.area.includes(t.county) && t.uploaded)
+        .map(t=>[t.id,t.uploaded]) : null]),
+    values:{
+      "Total sites": row.chosen.length,
+      "Existing sites": config.locks.length,
+      "Coverage": percent(row.coverage),
+      "Mean travel": travel(row.mean),
+      "90th percentile": travel(row.p90),
+      "No modeled route": percent(row.unreachable),
+      "Area": areaName(),
+      "Demand areas": config.area.length <= 12 ? config.area.join(", ") : countLabel(config.area.length,country.area),
+      "Site areas": config.sites.length <= 12 ? config.sites.join(", ") : countLabel(config.sites.length,country.area),
+      "Demand": config.demandLabel,
+      "Threshold": limit + speed,
+      "Travel": method + (config.inbound ? " to sites" : " from sites"),
+      "Objective": config.target ? "Fewest sites for "+config.target+"%" :
+        config.objective === "median" ? "P-median" : "Maximum coverage",
+      "Locations": row.chosen.map(j=>tracts[j].name || tracts[j].id).join(", "),
+    }
+  };
+}
+function renderComparison() {
+  $("pin").hidden = false;
+  $("pin").textContent = pinned ? "Replace pinned layout" : "Pin for comparison";
+  $("scenarios").hidden = !pinned;
+  $("scenarioMaps").replaceChildren();
+  $("scenarioRows").replaceChildren();
+  if (!pinned) return;
+  const current = snapshotScenario();
+  const change = (current.coverage-pinned.coverage)*100;
+  $("scenarioDelta").textContent = pinned.basis !== current.basis
+    ? "Demand, geography or thresholds differ. Compare the assumptions below before interpreting coverage."
+    : Math.abs(change)<.05 ? "Coverage is unchanged to one decimal place."
+    : "Selected coverage is "+Math.abs(change).toFixed(1)+" percentage points "+(change>0?"higher":"lower")+" than the pinned layout.";
+  for (const [label,item] of [["Pinned",pinned],["Selected",current]]) {
+    const figure = document.createElement("figure");
+    const caption = document.createElement("figcaption");
+    caption.textContent = label+" · "+countLabel(item.values["Total sites"],"site")+" · "+item.values.Coverage;
+    const image = document.createElement("img");
+    image.src = item.image;
+    image.alt = label+" coverage in "+item.values.Area;
+    figure.append(caption,image);
+    $("scenarioMaps").append(figure);
+  }
+  for (const [key,value] of Object.entries(current.values)) {
+    tableRow($("scenarioRows"),[key,pinned.values[key],value]);
+    if (value !== pinned.values[key]) $("scenarioRows").lastElementChild.className="different";
+  }
+}
+$("pin").onclick = () => {
+  pinned = snapshotScenario();
+  renderComparison();
+  $("scenarios").scrollIntoView({block:"nearest"});
+};
+$("unpin").onclick = () => {
+  pinned = null;
+  renderComparison();
+  $("pin").focus();
+};
+function showCoverageTarget() {
+  $("targetResult").hidden = !config.target;
+  if (!config.target) return;
+  const index = planning.firstMeeting(layouts,config.target);
+  const best = layouts.reduce((a,b)=>a.coverage>=b.coverage?a:b);
+  const limit = config.target+"% within "+displayValue(config.threshold)+" "+config.metric;
+  const size = index < 0 ? best.chosen.length : layouts[index].chosen.length;
+  const extra = config.locks.length ? " ("+(size-config.locks.length)+" new)" : "";
+  const bestPct = (100*best.coverage).toFixed(2);
+  const result = index < 0
+    ? "Target missed. Best found with "+countLabel(size,"site")+": "+
+      (+bestPct >= config.target ? "just under "+config.target : bestPct)+"%."
+    : "Smallest layout found for "+limit+" · "+countLabel(size,"site")+extra+
+      " covering "+percent(layouts[index].coverage)+".";
+  $("targetResult").textContent = (index < 0 ? "Target "+limit+" · " : "")+
+    result+" Tested up to "+countLabel(config.count,"site")+".";
+}
+
 function show(index) {
   $("pdf").hidden = false;
   $("share").hidden = config.measure === "uploaded" || privateSites.size > 0;
@@ -1250,18 +1414,9 @@ function show(index) {
       );
     })
     .join("");
-  $("sites").textContent = row.chosen
-    .map(
-      (j, i) =>
-        i +
-        1 +
-        ". " +
-        tracts[j].county +
-        " · " +
-        (tracts[j].name || tracts[j].id) +
-        (config.locks.includes(j) ? " (existing)" : existing ? " (proposed)" : ""),
-    )
-    .join("   /   ");
+  showFacilities(row);
+  showCoverageTarget();
+  renderComparison();
   const capacity = Math.min(10,tracts.filter(t => t.site && config.sites.includes(t.county)).length);
   $("expand").hidden = example || count >= capacity;
   $("expansionNote").hidden = example;
@@ -1644,6 +1799,8 @@ $("save").onclick = () => {
     country: country.code, datasetVersion: country.version, source: country.source,
     ageGroups: ageNames, indicator: country.indicator ?? null,
     areaIds: config.countyIds,
+    selectedSites: layouts[selected].chosen.length,
+    facilityStats: siteBreakdown(layouts[selected]),
     config,
     [isUS ? "tractIds" : "zoneIds"]: tracts.map((t) => t.id),
     ...(config.measure === "uploaded" ? {zoneWeights: tracts.map(t => config.area.includes(t.county) ? t.uploaded : 0)} : {}),
@@ -1671,7 +1828,7 @@ function studyUrl() {
     count: config.count, metric: config.metric, method: config.method,
     threshold: config.threshold, speed: config.metric === "min" ? config.speed : 35,
     speedUnit: config.metric === "min" ? config.speedUnit : "km/h",
-    objective: config.objective, direction: config.inbound ? "in" : "out",
+    objective: config.objective, target: config.target, direction: config.inbound ? "in" : "out",
     locks: config.locks.map(i => tracts[i].id),
     layout: layouts[selected].chosen.length, layer: $("layer").value,
     both: !!alternate, open: !!alternate && $("contrast").open,
@@ -1711,6 +1868,10 @@ function restoreStudy(s) {
   });
   for (const key of ["preset", "kind", "population", "count", "metric",
     "objective", "direction", "layer"]) $(key).value = s[key];
+  if (s.target) {
+    $("objective").value = "target";
+    $("coverageTarget").value = s.target;
+  }
   $("speedUnit").value = s.speedUnit || "km/h";
   setQuantity("threshold", s.threshold);
   setQuantity("speed", s.speed);

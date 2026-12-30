@@ -14,6 +14,12 @@ Compare facility locations, travel distances, and service coverage.
 
 Compare up to ten sites across the United States. Select **Search U.S. cities & counties** and choose up to 4,000 tracts in whole counties. A place search selects the county nearest the Census Gazetteer reference point. Include additional counties for cities that cross boundaries. The browser runs the solver in a Web Worker using packaged road distances. No API key or database service is required.
 
+## Compare network options
+
+- **Pin for comparison** keeps a snapshot of one layout while you select a different layout or rerun the Lab. Compare coverage maps, sites, demand definitions, thresholds and travel metrics side by side. The pin stays in the current tab and is excluded from share links and exports. Clearing or replacing imported demand also clears a pin based on it.
+- **Facility statistics** shows assigned demand, its share of all selected demand, weighted mean travel and coverage within each site’s assigned demand. Click a site to locate it on the map. Relative demand scores have no headcount. A dash indicates no assigned demand. JSON exports include the selected layout’s site statistics.
+- In **Logistics → Objective**, choose **Fewest sites for a coverage target**. Set a target percentage and adjust the total site limit if needed. The solver maximizes coverage at each tested count up to ten, keeps existing facilities fixed and selects the first layout meeting the unrounded target. The heuristic can miss a better solution. When the target is missed the result reports the best coverage found.
+
 ## Analyze and expand an existing network
 
 In **Logistics → Existing facilities**, add sites on the map or import a [facility CSV](dist/facilities-example.csv) with latitude and longitude. Use one site per eligible zone. Imported sites use zone reference points and disable share links. Demand can come from Census data or a separate CSV.

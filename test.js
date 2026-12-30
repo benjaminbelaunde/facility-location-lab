@@ -368,3 +368,44 @@ assert(request.body.includes("Córdoba & São Paulo?"));
 assert(!locationEmail("test@example.org", "Lima", "").body.includes("undefined"));
 
 require("./test-import.js");
+
+const planning = require("./dist/planning.js");
+for (const speedUnit of ["mph",undefined]) {
+  const state={...schools,target:95.5,...(speedUnit ? {speedUnit} : {})};
+  assert.deepEqual(links.decode(links.encode(state)),state);
+}
+for (const target of [0,100.1,95.55,"95"]) {
+  assert.throws(()=>links.decode(links.encode({...schools,target})));
+}
+const profile = {mass:[.5,.25,.15,.1], total:1, totals:{uploaded:200}};
+const stats = planning.byFacility({
+  chosen:[8,3,5], records:[
+    {assigned:8,i:0,d:2}, {assigned:8,i:1,d:8},
+    {assigned:3,i:2,d:5}, {assigned:-1,i:3,d:Infinity},
+  ],
+},profile,{measure:"uploaded",threshold:5});
+assert.deepEqual(stats.map(s=>s.assigned),[150,30,0]);
+assert.deepEqual(stats.map(s=>s.mean),[4,5,null]);
+assert.deepEqual(stats.map(s=>s.coverage),[2/3,1,null]);
+assert.equal(stats[0].share,.75);
+assert.equal(planning.firstMeeting([{coverage:.94999},{coverage:.95}],95),1);
+assert.equal(planning.firstMeeting([{coverage:.9999}],100),-1);
+assert.equal(planning.firstMeeting([{coverage:.9999999999999999}],100),0);
+{
+  const bay = require("./dist/bay.json");
+  const file = fs.readFileSync("dist/bay.bin");
+  const roads = new Float32Array(file.buffer,file.byteOffset,file.length/4);
+  const cfg = {...require("./dist/example.json").config, count:10,
+    objective:"coverage",measure:"population",weights:{population:1}};
+  const rows = solve(bay,roads,cfg);
+  const hit = planning.firstMeeting(rows,95);
+  assert(hit>0);
+  const locked = solve(bay,roads,{...cfg,count:hit+2,locks:rows[hit].chosen});
+  assert.equal(planning.firstMeeting(locked,95),0);
+  const population = bay.reduce((sum,t)=>sum+t.population,0);
+  const facilities = planning.byFacility(rows[hit],{
+    mass:bay.map(t=>t.population),total:population,totals:{population},
+  },cfg);
+  assert(Math.abs(facilities.reduce((sum,t)=>sum+t.share*t.coverage,0)-rows[hit].coverage)<1e-9);
+  console.log("95% Bay target, all residents:",rows[hit].chosen.length, rows[hit].coverage);
+}

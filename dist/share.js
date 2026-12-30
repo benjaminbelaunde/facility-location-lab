@@ -12,6 +12,7 @@ const studyLinks = (() => {
       s.ages, s.income, s.weights, s.count, s.metric, s.method, s.threshold,
       s.speed, s.objective, s.direction, s.locks, s.layout, s.layer, s.both, s.open];
     if (s.speedUnit === "mph") fields.push("mph");
+    if (s.target != null) fields.push({target:s.target});
     const international = d.code !== "US";
     if (international) fields.unshift(d.code, d.version);
     return (international ? "#v2=" : "#v1=") + btoa(JSON.stringify(fields)).replaceAll("+", "-")
@@ -24,6 +25,12 @@ const studyLinks = (() => {
     const fields = JSON.parse(atob(hash.slice(4).replaceAll("-", "+").replaceAll("_", "/")));
     check(Array.isArray(fields));
     if (!us) check(fields.shift() === d.code && fields.shift() === d.version);
+    let target;
+    if (fields.length > 20 && fields.at(-1)?.target != null) {
+      target = fields.pop().target;
+      check(fields[13] === "coverage" && Number.isFinite(target) && target >= 0.1 &&
+        target <= 100 && Number.isInteger(target * 10));
+    }
     check((fields.length === 20 ||
       (fields.length === 21 && fields[20] === "mph")));
     const mph = fields[20] === "mph";
@@ -62,7 +69,7 @@ const studyLinks = (() => {
       typeof open === "boolean" && (!open || both));
     return { region, counties, preset, kind, population, ages, income, weights,
       count, metric, method, threshold, speed, objective, direction, locks,
-      layout, layer, both, open, ...(mph ? {speedUnit: "mph"} : {}) };
+      layout, layer, both, open, ...(target ? {target} : {}), ...(mph ? {speedUnit: "mph"} : {}) };
   }
   return { encode, decode, check };
 })();

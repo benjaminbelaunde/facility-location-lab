@@ -20,6 +20,7 @@
     <script defer src="share.js"></script>
     <script defer src="import.js"></script>
     <script defer src="report.js"></script>
+    <script defer src="planning.js"></script>
     <script defer src="app.js"></script>
     <script defer src="requests.js"></script>
     <script>
@@ -224,6 +225,7 @@
                 >Objective<select id="objective">
                   <option value="median">Minimize average · p-median</option>
                   <option value="coverage">Maximize coverage</option>
+                  <option value="target">Fewest sites for a coverage target</option>
                 </select></label
               >
               <label
@@ -232,6 +234,9 @@
                   <option value="in">Population → facility</option>
                 </select></label
               >
+              <label id="targetField" hidden>Coverage target (%)
+                <input id="coverageTarget" type="number" min="0.1" max="100" step="0.1" value="95" required disabled />
+              </label>
               <p id="goal"></p>
             </div>
           </div>
@@ -255,10 +260,12 @@
           <small id="location"></small>
           <h1 id="title">Preparing the Bay Area example…</h1>
           <p id="answer" aria-live="polite"></p>
+          <p id="targetResult" role="status" hidden></p>
           <div id="options" role="group" aria-label="Select layout"></div>
           <div id="bars"></div>
           <div class="result-tools">
             <div id="metrics"></div>
+            <button id="pin" type="button" hidden>Pin for comparison</button>
             <button id="pdf" hidden>Export PDF</button>
             <span id="pdfError" role="alert"></span>
             <button id="share" hidden>Share analysis</button>
@@ -310,6 +317,20 @@
           </div>
         </div>
         <div id="tables" hidden>
+          <div id="scenarios" hidden aria-labelledby="scenarioTitle">
+            <div class="scenarioHeader">
+              <h2 id="scenarioTitle">Scenario comparison</h2>
+              <button id="unpin" type="button">Clear comparison</button>
+            </div>
+            <p id="scenarioDelta" role="status"></p>
+            <div id="scenarioMaps"></div>
+            <p class="mapKey">Teal zones are within the threshold. Orange zones are beyond it. Dark gray indicates no modeled route.</p>
+            <div class="scroll"><table aria-label="Pinned and selected scenarios">
+              <thead><tr><th>Measure</th><th>Pinned</th><th>Selected</th></tr></thead>
+              <tbody id="scenarioRows"></tbody>
+            </table></div>
+            <p>Choose another layout or change settings and run again. Pins stay in this tab until cleared or reloaded. Removing or replacing CSV demand clears its pin. Exports and links cover the current analysis only.</p>
+          </div>
           <details id="contrast" hidden>
             <summary>Compare distance methods</summary>
             <p id="difference"></p>
@@ -347,7 +368,13 @@
               <tbody id="results"></tbody>
             </table>
           </div>
-          <p id="sites"></p>
+          <h2 id="siteHeading">Facility statistics</h2>
+          <p id="siteSummary"></p>
+          <div class="scroll"><table aria-labelledby="siteHeading">
+            <thead><tr><th>Facility</th><th id="assignedLabel">Assigned</th><th>Demand share</th><th>Mean travel</th><th>Within threshold</th></tr></thead>
+            <tbody id="siteRows"></tbody>
+          </table></div>
+          <p class="mapKey">Share uses all selected demand. Mean travel and coverage use only the demand assigned to each site. Select a facility to inspect it on the map.</p>
           <p id="expansionNote" hidden></p>
           <button id="expand" type="button" hidden>Find the next facility</button>
         </div>
